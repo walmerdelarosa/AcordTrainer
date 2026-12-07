@@ -51,8 +51,7 @@ export function mountRecorder(main, state) {
     </header>
     <div class="card">
       <div class="row-ctrls">
-        <label>Sonido de la app <select name="source"><option value="grabado">Mi acordeón (grabado)</option><option value="sintetizado">Sintetizado</option></select></label>
-        <span class="muted small src-info"></span>
+        <span class="src-info"></span>
       </div>
       <details><summary><b>Cómo grabar bien</b></summary><ul class="small">
         <li>Lugar silencioso, sin ventilador ni televisor. Micrófono (o celular) a unos 30 cm del teclado, siempre en el mismo sitio.</li>
@@ -95,15 +94,12 @@ export function mountRecorder(main, state) {
   main.append(root);
   const q = (s) => root.querySelector(s);
 
-  // ---- Fuente de sonido ----
-  const src = q('[name=source]');
-  src.value = sampler.source;
-  src.onchange = () => { sampler.source = src.value; };
+  // ---- Estado del sonido ----
   const showSrc = () => {
     const c = sampler.counts, local = loadedSamples().filter((s) => s.origin === 'local').length;
     q('.src-info').textContent = sampler.count
-      ? `${c.melodia} pitos, ${c.bajo} bajos y ${c.acorde} acordes cargados (${local} de este navegador). Lo que falte suena con la muestra más cercana.`
-      : 'Todavía no hay muestras: la app usa el sonido sintetizado.';
+      ? `Sonido de la app: ${c.melodia} pitos, ${c.bajo} bajos y ${c.acorde} acordes grabados (${local} de este navegador). Un botón sin grabar suena con la grabación más cercana, transpuesta.`
+      : 'La app todavía no tiene sonido: suena solo con lo que grabes aquí.';
   };
   const offSrc = sampler.onChange(showSrc);
   showSrc();
