@@ -1,4 +1,5 @@
-// Sonido grabado del acordeón real (muestras), con respaldo en el sintetizador (reed.js).
+// Sonido del acordeón real: muestras grabadas de cada botón. La app no tiene sonido sintetizado;
+// mientras no haya grabaciones, los botones no suenan y se avisa al usuario.
 //
 // Banco de muestras por tipo:
 //  - melodia: clave = altura MIDI del botón en el modelo (Cinco Letras). Al tocar una nota se usa
@@ -15,27 +16,24 @@
 import { listSamples } from './samplestore.js';
 
 export const PACK_URL = 'samples/cinco-letras/manifest.json';
-const PREF = 'acordeon:sound.source';
-
-const pref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || 'grabado'; } catch { return 'grabado'; } };
-
 const bank = { melodia: [], bajo: [], acorde: [] };
-let loading = null;
-const listeners = new Set();
+let loading = null, loaded = false;
+const listeners = new Set(), missingListeners = new Set();
 
 export const sampler = {
-  /** 'grabado' (usa muestras si hay) | 'sintetizado' */
-  get source() { return pref(); },
-  set source(v) { try { localStorage.setItem(PREF, JSON.stringify(v)); } catch { /* */ } listeners.forEach((fn) => fn()); },
   get count() { return bank.melodia.length + bank.bajo.length + bank.acorde.length; },
   get counts() { return { melodia: bank.melodia.length, bajo: bank.bajo.length, acorde: bank.acorde.length }; },
-  active(kind) { return this.source === 'grabado' && bank[kind].length > 0; },
+  /** true cuando ya se intentó cargar el paquete y las grabaciones locales. */
+  get loaded() { return loaded; },
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  /** Se avisa cuando se pide un sonido de un tipo que todavía no está grabado. */
+  onMissing(fn) { missingListeners.add(fn); return () => missingListeners.delete(fn); },
+  reportMissing(kind) { if (loaded) missingListeners.forEach((fn) => fn(kind)); },
 
   /** Carga (o recarga) el banco. Se llama al crear el AudioContext y tras grabar. */
   load(ctx, { force = false } = {}) {
     if (loading && !force) return loading;
-    loading = loadAll(ctx).then(() => listeners.forEach((fn) => fn())).catch((e) => console.warn('Muestras:', e));
+    loading = loadAll(ctx).catch((e) => console.warn('Muestras:', e)).then(() => { loaded = true; listeners.forEach((fn) => fn()); });
     return loading;
   },
 
@@ -55,7 +53,7 @@ export const sampler = {
     return { s, rate: Math.pow(2, best / 12) };
   },
 
-  /** Voz con muestra. Misma interfaz que reedVoice: { release(t) }. */
+  /** Voz con muestra: { release(t) }. */
   voice(c, dest, hit, { t0 = c.currentTime, gain = 0.5 } = {}) {
     const { s, rate } = hit;
     const src = c.createBufferSource();
@@ -63,7 +61,7 @@ export const sampler = {
     src.playbackRate.value = rate;
     if (s.loopEnd > s.loopStart + 0.02) { src.loop = true; src.loopStart = s.loopStart; src.loopEnd = s.loopEnd; }
     const env = c.createGain();
-    // Las muestras están normalizadas (RMS del sostenido ≈ 0,1); el factor 2 iguala el nivel del sintetizador
+    // Las muestras están normalizadas (RMS del sostenido ≈ 0,1)
     const g = gain * 2 * (s.gain ?? 1);
     env.gain.setValueAtTime(0, t0);
     env.gain.linearRampToValueAtTime(g, t0 + 0.004);

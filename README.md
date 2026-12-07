@@ -12,7 +12,7 @@ Aplicación web para aprender **acordeón diatónico colombiano** (vallenato) de
 | **Escalas y acordes** | Cualquier escala, acorde o ejercicio de intervalos en cualquier tónica, con la digitación sugerida. |
 | **Botonera** | Los 31 botones y los 12 bajos con sonido. Se toca con el mouse, con el dedo o con el **teclado del PC**: fila Q = afuera, fila A = medio, fila Z = adentro, números = bajos y **barra espaciadora = fuelle** (mano izquierda). Si mantienes un botón y cambias el fuelle, cambia la nota, igual que en el instrumento. |
 | **Sacar de un video** | Detecta la melodía **y la mano izquierda** (bajo y acorde), estima el tempo y arma una canción con **partitura + tablatura** sincronizada con el video. Si hay un modelo entrenado publicado (`models/`), usa la **red neuronal**, que tolera el canto. |
-| **Grabar mi acordeón** | Desde la Botonera: graba botón por botón (cerrando y abriendo) y la app suena con tu instrumento real. Verifica cada nota, prepara el sostenido en bucle y exporta un paquete para publicar en `samples/cinco-letras/`. |
+| **Grabar mi acordeón** | Desde la Botonera: graba botón por botón (cerrando y abriendo); la app suena solo con estas grabaciones (no hay sonido sintetizado). Verifica cada nota, prepara el sostenido en bucle y exporta un paquete para publicar en `samples/cinco-letras/`. |
 | **Canciones** | Partitura y tablatura con reproducción (velocidad, bucle por compases, guacharaca de metrónomo, bajos), edición nota por nota y descarga en **MusicXML**, **MIDI** o CSV. Se guardan en el navegador. Incluye de ejemplo la **marcación de paseo** (solo bajos, I–IV–V–I) para practicar la mano izquierda. |
 | **Practicar** | Ejercicios o canciones, con el teclado del PC/pantalla o con el **acordeón real por micrófono**. Modo paso a paso o **con ritmo** (dice si llegas a tiempo, adelantado o atrasado). |
 
@@ -56,8 +56,7 @@ js/
   exercises.js     generadores de ejercicios
   lessons.js       currículo
   keyboard.js      teclado SVG
-  audio.js         sonido: muestras grabadas (si hay) o sintetizador
-  reed.js          sintetizador de lengüetas (respaldo)
+  audio.js         sonido: grabaciones del acordeón real y percusión del metrónomo
   sampler.js       reproductor de muestras con bucle y transposición
   recorder.js      página Grabar mi acordeón
   sampleproc.js    verificación, recorte y bucle de cada toma
@@ -103,7 +102,7 @@ node tools/eval-pitch.mjs --algo yin
 
 ## Sonido real y modelo neuronal
 
-1. **Sonido:** en *Botonera → Grabar mi acordeón* graba los 86 sonidos, descarga el paquete y descomprímelo en `samples/cinco-letras/` (ver `samples/README.md`). Las demás afinaciones usan las mismas muestras transpuestas. El selector *Sonido* permite volver al sintetizado.
+1. **Sonido:** en *Botonera → Grabar mi acordeón* graba los 86 sonidos, descarga el paquete y descomprímelo en `samples/cinco-letras/` (ver `samples/README.md`). Las demás afinaciones usan las mismas muestras transpuestas. Mientras no haya grabaciones, los botones no suenan y la app avisa.
 2. **Extracción:** con esas muestras se entrena el modelo en tu GPU y se exporta a `models/` (ver [`ml/README.md`](ml/README.md)).
 
 ## Autor

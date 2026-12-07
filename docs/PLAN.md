@@ -58,12 +58,7 @@ Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir
 
 ## Sonido
 
-El sonido se sintetiza (no hay muestras grabadas), calibrado con una grabación de acordeón vallenato:
-perfil de armónicos por registro, trémolo casi seco (~4 cents; la medición dio mediana de 3 cents) y poco ruido de aire.
-Error medio frente a la grabación: 1,7 dB (grave), 4,5 dB (medio), 1,9 dB (agudo).
-Para recalibrar con otro instrumento: `tools/extraer-notas.mjs` + `tools/calibrar-sonido.py` y pegar el resultado en `PROFILE` de `js/reed.js`.
-
-**Muestras reales (en curso).** La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) se publica en `samples/cinco-letras/`; si existe, la app suena con él y transpone a las otras afinaciones. El sintetizado queda como respaldo y como opción.
+La app suena **solo con grabaciones del acordeón real**; el sintetizador se eliminó. La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) se publica en `samples/cinco-letras/` y se transpone a las otras afinaciones. Un botón sin grabar suena con la grabación más cercana; si un tipo (pitos, bajos o acordes) no tiene ninguna, no suena y la app avisa. La guacharaca y la caja del metrónomo siguen generadas por código.
 
 ## Modelo neuronal (AcordNet)
 

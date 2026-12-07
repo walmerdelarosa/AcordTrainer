@@ -1,6 +1,5 @@
-// Sonido: muestras grabadas del acordeón real cuando existen (sampler.js) y, si no,
-// lengüetas modeladas (reed.js). Percusión sintetizada (guacharaca y caja) para el metrónomo.
-import { reedVoice } from './reed.js';
+// Sonido: muestras grabadas del acordeón real (sampler.js). Si un tipo de sonido todavía no está
+// grabado, no suena y se avisa. La percusión del metrónomo (guacharaca y caja) es aparte.
 import { sampler } from './sampler.js';
 
 let ctx = null, master = null, noiseBuf = null;
@@ -32,28 +31,23 @@ export function createBus(gain = 1) {
 
 const kindOf = (bass, chord) => (bass ? (chord ? 'acorde' : 'bajo') : 'melodia');
 
-/** Voz de melodía: muestra grabada si hay, si no sintetizada. */
-function melodyVoice(c, dest, midi, { t0, gain, kind }) {
-  if (kind === 'melodia' && sampler.active('melodia')) {
-    const hit = sampler.find('melodia', midi);
-    if (hit) return sampler.voice(c, dest, hit, { t0, gain });
-  }
-  return reedVoice(c, dest, midi, { t0, gain, kind });
+const SILENT = { release() {} };
+
+/** Voz grabada (o silencio si ese tipo de sonido no está grabado todavía). */
+function voice(c, dest, kind, key, { t0, gain }) {
+  const hit = sampler.find(kind, key);
+  if (!hit) { sampler.reportMissing(kind); return SILENT; }
+  return sampler.voice(c, dest, hit, { t0, gain });
 }
 
-/**
- * Voz de la mano izquierda. kind 'bajo' | 'acorde', pc = raíz (0–11).
- * Con muestras suena el botón grabado (el acorde real del instrumento); sin muestras,
- * bajo = nota grave y acorde = tríada sintetizada.
- */
-function bassVoices(c, dest, kind, pc, { t0, gain = 0.5, quality = 'mayor' }) {
-  if (sampler.active(kind)) {
-    const hit = sampler.find(kind, pc);
-    if (hit) return [sampler.voice(c, dest, hit, { t0, gain })];
-  }
-  if (kind === 'bajo') return [reedVoice(c, dest, 36 + pc, { t0, gain, kind: 'bajo' })];
-  const r = 48 + pc;
-  return [r, r + (quality === 'menor' ? 3 : 4), r + 7].map((m, i) => reedVoice(c, dest, m, { t0, gain: i ? gain * 0.4 : gain * 0.45, kind: 'acorde' }));
+/** Voz de melodía (pitos). Con chord/bass se toma como acorde o bajo con esa raíz. */
+function melodyVoice(c, dest, midi, { t0, gain, kind }) {
+  return kind === 'melodia' ? voice(c, dest, 'melodia', midi, { t0, gain }) : voice(c, dest, kind, ((midi % 12) + 12) % 12, { t0, gain });
+}
+
+/** Mano izquierda: suena el botón grabado (el bajo o el acorde real del instrumento). */
+function bassVoices(c, dest, kind, pc, { t0, gain = 0.5 }) {
+  return [voice(c, dest, kind, pc, { t0, gain })];
 }
 
 /** Nota con duración fija (secuencias, reproductor). */
@@ -64,8 +58,9 @@ export function playMidi(midi, dur = 0.5, { when = 0, at = null, gain = 0.5, bas
   v.release(t0 + dur);
 }
 
+/** Acorde con las notas dadas: suenan los pitos de cada nota (como al tocarlas juntas). */
 export function playChord(midis, dur = 1.0, opts = {}) {
-  midis.forEach((m) => playMidi(m, dur, { gain: 0.22, chord: true, ...opts }));
+  midis.forEach((m) => playMidi(m, dur, { gain: 0.3, ...opts }));
 }
 
 /** Golpe de bajo o acorde con duración fija. */

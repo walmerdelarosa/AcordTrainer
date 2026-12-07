@@ -342,3 +342,5 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 .rec-cell.bad { background: var(--push-soft); border-color: var(--push); }
 .rec-cell.cur { outline: 3px solid var(--negro); outline-offset: 1px; }
 .dot.ok { background: var(--pull); } .dot.oct { background: var(--amarillo); } .dot.bad { background: var(--push); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 40; max-width: min(92vw, 560px); background: var(--negro); color: var(--crema); border: 2px solid var(--amarillo); border-radius: 8px; padding: .6rem .8rem; box-shadow: 4px 4px 0 var(--tierra); display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.toast a { color: var(--amarillo); font-weight: 700; }
