@@ -1,11 +1,12 @@
 // Modo sin conexión: guarda la app y la sirve desde caché; se actualiza en segundo plano.
-const VERSION = 'acordtrainer-v6';
+const VERSION = 'acordtrainer-v7';
 const FILES = [
   './', 'index.html', 'css/styles.css', 'icon.svg', 'manifest.webmanifest',
   'js/app.js', 'js/theory.js', 'js/instrument.js', 'js/exercises.js', 'js/lessons.js', 'js/resources.js',
   'js/keyboard.js', 'js/audio.js', 'js/practice.js', 'js/video.js', 'js/surface.js', 'js/pckeys.js',
   'js/notation.js', 'js/player.js', 'js/rhythm.js', 'js/reed.js', 'js/controller.js', 'js/rails.js', 'js/song.js', 'js/songview.js', 'js/library.js', 'js/icons.js',
-  'js/pitch/yin.js', 'js/pitch/salience.js', 'js/pitch/tracker.js', 'js/pitch/bass.js',
+  'js/sampler.js', 'js/samplestore.js', 'js/sampleproc.js', 'js/recorder.js', 'js/zip.js',
+  'js/pitch/fft.js', 'js/pitch/features.js', 'js/pitch/neural.js', 'js/pitch/yin.js', 'js/pitch/salience.js', 'js/pitch/tracker.js', 'js/pitch/bass.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -19,7 +20,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const sameOrigin = url.origin === location.origin;
   const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
-  if (!sameOrigin && !isFont) return;
+  const isOrt = url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/onnxruntime-web@');
+  if (!sameOrigin && !isFont && !isOrt) return;
   e.respondWith(caches.open(VERSION).then(async (cache) => {
     const hit = await cache.match(e.request, { ignoreSearch: sameOrigin });
     const net = fetch(e.request).then((res) => { if (res.ok || res.type === 'opaque') cache.put(e.request, res.clone()); return res; }).catch(() => hit);
