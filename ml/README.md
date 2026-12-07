@@ -1,0 +1,96 @@
+# Entrenar el modelo de extracción (AcordNet)
+
+Guía para entrenar en tu PC (RTX 4050, 6 GB) el modelo que usa **Sacar de un video**. El modelo corre después en el navegador, sin servidor.
+
+**Idea:** no hace falta transcribir canciones a mano para entrenar. Con las muestras reales de tu acordeón, el generador arma miles de mezclas tipo vallenato (melodía, bajos, caja, guacharaca y **voces reales** sacadas de tus videos), con las notas exactas como etiqueta. El modelo aprende a encontrar el acordeón debajo del canto. Las canciones reales corregidas a mano solo se usan para **medir**.
+
+## Requisitos previos
+
+- Python 3.10 o más reciente.
+- [ffmpeg](https://ffmpeg.org/) en el PATH (Windows: `winget install Gyan.FFmpeg`; Ubuntu: `sudo apt install ffmpeg`).
+- Driver de NVIDIA actualizado.
+- PyTorch con CUDA: usa el selector de <https://pytorch.org/get-started/locally/> (tu sistema, *Pip*, la versión de CUDA más reciente que aparezca) y copia el comando que te da.
+- El resto: `pip install -r ml/requirements.txt`.
+- Las **muestras de tu acordeón** grabadas en la app (Botonera → Grabar mi acordeón) y descomprimidas en `samples/cinco-letras/`.
+
+Todos los comandos se corren desde la carpeta raíz del repositorio. Comprueba la GPU con:
+
+```bash
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+## Pasos
+
+1. **Prueba la canalización (opcional, 5 minutos).** Antes de tener las grabaciones, crea un paquete falso y corre un entrenamiento corto. El modelo que sale no sirve; solo confirma que todo está instalado.
+   ```bash
+   python ml/paquete_prueba.py ml/datos/paquete-prueba
+   python ml/entrenar.py --paquete ml/datos/paquete-prueba --pasos 300 --validar-cada 150
+   ```
+
+2. **Saca las voces de tus videos.** Pon en una carpeta (fuera del repositorio) videos o audios de vallenato con canto: entre más variados (cantantes, conjuntos, calidad de grabación), mejor; 20–50 canciones es un buen comienzo.
+   ```bash
+   python ml/separar_voces.py "C:\ruta\a\mis-videos"
+   ```
+   Escribe `ml/datos/voces/` y `ml/datos/percusion/`. Escucha algunas pistas: si una trae mucho acordeón, bórrala.
+
+3. **Escucha lo que va a aprender (opcional).**
+   ```bash
+   python ml/sintetizar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion -n 5
+   ```
+   Deja WAV y CSV de ejemplo en `ml/datos/ejemplos/`.
+
+4. **Prepara la validación real (recomendado).** Saca 5–10 fragmentos en la app con el detector clásico, corrige las notas en el editor y descarga el CSV. Guarda cada audio o video con su CSV del mismo nombre en `ml/datos/reales/` (por ejemplo `la-gota-fria.mp4` + `la-gota-fria.csv`). Con esto el entrenamiento elige el mejor modelo según música real y no solo sintética.
+
+5. **Entrena.**
+   ```bash
+   python ml/entrenar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion --reales ml/datos/reales
+   ```
+   Guarda en `ml/runs/<fecha>/` el mejor modelo (`mejor.pt`), el último (`ultimo.pt`) y `registro.csv` con la pérdida y el F1 cada 1 000 pasos. Por defecto son 40 000 pasos; puedes cortarlo con Ctrl+C y usar `mejor.pt`, o seguir otro día con `--continuar ml/runs/<fecha>/ultimo.pt`.
+
+6. **Mide con canciones reales.**
+   ```bash
+   python ml/evaluar.py ml/runs/<fecha>/mejor.pt --reales ml/datos/reales
+   python ml/evaluar.py ml/runs/<fecha>/mejor.pt --audio una-cancion.mp4   # transcribe a CSV
+   ```
+
+7. **Exporta y publica.**
+   ```bash
+   python ml/exportar.py ml/runs/<fecha>/mejor.pt
+   ```
+   Crea `models/acordnet.onnx` y `models/acordnet.json` y comprueba que ONNX da lo mismo que PyTorch. Súbelos al repositorio: la página **Sacar de un video** mostrará **Red neuronal (modelo entrenado)**.
+
+8. **Verifica la paridad con el navegador (si cambiaste código).**
+   ```bash
+   python ml/paridad.py models una-cancion.wav ml/datos/paridad
+   node tools/test-neural.mjs ml/datos/paridad
+   ```
+
+## Opciones útiles de `entrenar.py`
+
+| Opción | Por defecto | Para qué |
+|---|---|---|
+| `--ancho` | 16 | Tamaño de la red. 24 aprende más pero es ~2× más lento en el navegador. |
+| `--lote` | 16 | Ejemplos por paso. Con 6 GB de VRAM, 16–32 caben de sobra. |
+| `--trabajadores` | núcleos − 1 | Procesos que generan mezclas. Si la GPU está ociosa (`nvidia-smi` muestra bajo uso), el cuello de botella es la CPU: súbelo. |
+| `--seg` | 6 | Duración de cada mezcla en segundos. |
+| `--pasos` | 40000 | Duración del entrenamiento. |
+
+## Qué predice el modelo
+
+Por cuadro de 11,6 ms: qué notas de la mano derecha suenan y cuáles atacan (puede haber dos a la vez: terceras y sextas), y en la mano izquierda el bajo o el acorde (mayor o menor) con su nota, y sus golpes. La app toma la voz más aguda como melodía, la lleva al teclado y digita botón y fuelle como antes.
+
+El generador transpone tus muestras a las 11 afinaciones de la app, así un solo modelo sirve para todas.
+
+## Solución de problemas
+
+- **`torch.cuda.is_available()` da False:** instalaste PyTorch sin CUDA. Desinstálalo (`pip uninstall torch`) y usa el comando del selector de pytorch.org.
+- **`ffmpeg` no se reconoce:** cierra y abre la terminal después de instalarlo, o agrega su carpeta `bin` al PATH.
+- **Memoria de GPU insuficiente:** baja `--lote` o `--seg`.
+- **En Windows se queda quieto al arrancar:** baja `--trabajadores` a 2–4.
+- **F1 alto en validación sintética pero bajo en la real:** faltan voces o variedad; agrega más videos en el paso 2 y revisa que las muestras se hayan grabado bien (el reporte de la página Grabar).
+- **La app no muestra "Red neuronal":** revisa que `models/acordnet.json` y `models/acordnet.onnx` estén publicados y recarga la página (el modo sin conexión puede servir la versión anterior una vez).
+
+## Consideraciones
+
+- Las pistas de voz salen de videos de terceros: úsalas solo para entrenar en tu equipo y **no las subas** (`ml/datos/` está en `.gitignore`). El modelo publicado no contiene audio.
+- Las cifras de F1 sintéticas no equivalen a precisión en videos reales. Repórtalas por separado y mide siempre con el conjunto real del paso 4.

@@ -1,0 +1,117 @@
+// Sonido del acordeón real: muestras grabadas de cada botón. La app no tiene sonido sintetizado;
+// mientras no haya grabaciones, los botones no suenan y se avisa al usuario.
+//
+// Banco de muestras por tipo:
+//  - melodia: clave = altura MIDI del botón en el modelo (Cinco Letras). Al tocar una nota se usa
+//    la grabación del botón con esa altura; si no existe (otra afinación, nota faltante) se usa
+//    la grabación más cercana, transpuesta con la velocidad de reproducción.
+//  - bajo / acorde: clave = clase de nota de la raíz (0–11). Se transpone a la raíz pedida.
+// El sostenido usa el bucle (loopStart–loopEnd) calculado al grabar, así un botón puede
+// mantenerse todo lo que se quiera.
+//
+// Fuentes, en este orden (la local reemplaza a la publicada si tienen el mismo id):
+//  1. Paquete publicado en el sitio: samples/<afinación>/manifest.json + WAV.
+//  2. Grabaciones propias guardadas en este navegador (samplestore.js).
+
+import { listSamples } from './samplestore.js';
+
+export const PACK_URL = 'samples/cinco-letras/manifest.json';
+const bank = { melodia: [], bajo: [], acorde: [] };
+let loading = null, loaded = false;
+const listeners = new Set(), missingListeners = new Set();
+
+export const sampler = {
+  get count() { return bank.melodia.length + bank.bajo.length + bank.acorde.length; },
+  get counts() { return { melodia: bank.melodia.length, bajo: bank.bajo.length, acorde: bank.acorde.length }; },
+  /** true cuando ya se intentó cargar el paquete y las grabaciones locales. */
+  get loaded() { return loaded; },
+  onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  /** Se avisa cuando se pide un sonido de un tipo que todavía no está grabado. */
+  onMissing(fn) { missingListeners.add(fn); return () => missingListeners.delete(fn); },
+  reportMissing(kind) { if (loaded) missingListeners.forEach((fn) => fn(kind)); },
+
+  /** Carga (o recarga) el banco. Se llama al crear el AudioContext y tras grabar. */
+  load(ctx, { force = false } = {}) {
+    if (loading && !force) return loading;
+    loading = loadAll(ctx).catch((e) => console.warn('Muestras:', e)).then(() => { loaded = true; listeners.forEach((fn) => fn()); });
+    return loading;
+  },
+
+  /** Busca la muestra más cercana. Devuelve { s, rate } o null. */
+  find(kind, key) {
+    const list = bank[kind];
+    if (!list.length) return null;
+    let best = null, bestD = Infinity;
+    const ties = [];
+    for (const s of list) {
+      const d = kind === 'melodia' ? key - s.midi : ((key - s.pc + 18) % 12) - 6;
+      const a = Math.abs(d);
+      if (a < bestD - 1e-9) { bestD = a; best = d; ties.length = 0; ties.push(s); } else if (Math.abs(a - bestD) < 1e-9) ties.push(s);
+    }
+    // Varios botones con la misma altura: alterna entre ellos (variación natural)
+    const s = ties[Math.floor(Math.random() * ties.length)];
+    return { s, rate: Math.pow(2, best / 12) };
+  },
+
+  /** Voz con muestra: { release(t) }. */
+  voice(c, dest, hit, { t0 = c.currentTime, gain = 0.5 } = {}) {
+    const { s, rate } = hit;
+    const src = c.createBufferSource();
+    src.buffer = s.buffer;
+    src.playbackRate.value = rate;
+    if (s.loopEnd > s.loopStart + 0.02) { src.loop = true; src.loopStart = s.loopStart; src.loopEnd = s.loopEnd; }
+    const env = c.createGain();
+    // Las muestras están normalizadas (RMS del sostenido ≈ 0,1)
+    const g = gain * 2 * (s.gain ?? 1);
+    env.gain.setValueAtTime(0, t0);
+    env.gain.linearRampToValueAtTime(g, t0 + 0.004);
+    src.connect(env).connect(dest);
+    src.start(t0);
+    let released = false;
+    return {
+      release(t = c.currentTime) {
+        if (released) return;
+        released = true;
+        const tr = Math.max(t, t0 + 0.01);
+        env.gain.cancelScheduledValues(tr);
+        env.gain.setValueAtTime(g, tr);
+        env.gain.setTargetAtTime(0, tr, 0.03); // la lengüeta se apaga rápido al soltar
+        src.stop(tr + 0.25);
+        src.onended = () => { try { src.disconnect(); env.disconnect(); } catch { /* */ } };
+      },
+    };
+  },
+};
+
+async function loadAll(ctx) {
+  const next = { melodia: [], bajo: [], acorde: [] };
+  const byId = new Map();
+  // 1. Paquete publicado
+  try {
+    const res = await fetch(PACK_URL, { cache: 'no-cache' });
+    if (res.ok) {
+      const man = await res.json();
+      const base = PACK_URL.replace(/[^/]+$/, '');
+      await Promise.all(man.samples.map(async (m) => {
+        try {
+          const r = await fetch(base + m.file);
+          if (!r.ok) return;
+          const buffer = await ctx.decodeAudioData(await r.arrayBuffer());
+          byId.set(m.id, { ...m, buffer, origin: 'paquete' });
+        } catch { /* muestra dañada: se ignora */ }
+      }));
+    }
+  } catch { /* sin paquete */ }
+  // 2. Grabaciones locales
+  for (const r of await listSamples()) {
+    if (!r.pcm || !r.pcm.length) continue;
+    const buffer = ctx.createBuffer(1, r.pcm.length, r.sr);
+    buffer.copyToChannel(r.pcm instanceof Float32Array ? r.pcm : new Float32Array(r.pcm), 0);
+    byId.set(r.id, { ...r, pcm: undefined, buffer, origin: 'local' });
+  }
+  for (const s of byId.values()) if (next[s.kind]) next[s.kind].push(s);
+  Object.assign(bank, next);
+}
+
+/** Muestras cargadas (para la página de grabación). */
+export const loadedSamples = () => [...bank.melodia, ...bank.bajo, ...bank.acorde];
