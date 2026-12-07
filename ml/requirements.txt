@@ -1,0 +1,9 @@
+# Instala primero PyTorch con CUDA siguiendo https://pytorch.org/get-started/locally/
+# (elige tu sistema, pip y la versión de CUDA de tu driver), y después:
+numpy
+scipy
+soundfile
+onnx
+onnxruntime
+# Para separar la voz de tus videos (separar_voces.py):
+demucs

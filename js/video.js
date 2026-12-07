@@ -4,6 +4,7 @@ import * as T from './theory.js';
 import { buttons } from './instrument.js';
 import { analyzeBuffer } from './pitch/tracker.js';
 import { analyzeBass } from './pitch/bass.js';
+import { neuralConfig, analyzeNeural } from './pitch/neural.js';
 import { songFromAnalysis } from './song.js';
 import { mountSongPanel } from './songview.js';
 import { icon } from './icons.js';
@@ -60,6 +61,16 @@ export function mountVideo(main, state) {
   const video = q('video');
   let file = null;
 
+  // Si hay un modelo entrenado publicado, se ofrece y queda elegido por defecto
+  neuralConfig().then((cfg) => {
+    if (!cfg || !root.isConnected) return;
+    const v = cfg.entrenamiento?.validacion;
+    const opt = new Option('Red neuronal (modelo entrenado)', 'neural', true, true);
+    opt.title = v ? `Validación: F1 notas ${(+v.notas).toFixed(2)}, bajos ${(+v.bajos).toFixed(2)}` : '';
+    q('[name=algo]').prepend(opt);
+    q('[name=algo]').value = 'neural';
+  });
+
   q('input[type=file]').onchange = (e) => {
     file = e.target.files[0];
     if (!file) return;
@@ -91,13 +102,21 @@ export function mountVideo(main, state) {
       let peak = 0; for (let k = 0; k < samples.length; k++) peak = Math.max(peak, Math.abs(samples[k]));
       if (peak > 0) for (let k = 0; k < samples.length; k++) samples[k] /= peak;
 
-      setP(0.08, 'Buscando la melodía…');
-      const { notes: raw, frames } = await analyzeBuffer(samples, ANALYSIS_SR, {
-        frameSize: 2048, hop: 256, algorithm: q('[name=algo]').value, detector: { minRms: 0.02 },
-        onProgress: (p) => setP(0.08 + p * 0.6),
-      });
-      setP(0.7, 'Escuchando los bajos…');
-      const bass = await analyzeBass(samples, ANALYSIS_SR, { melodyFrames: frames, onProgress: (p) => setP(0.7 + p * 0.25) });
+      const algo = q('[name=algo]').value;
+      let raw, bass;
+      if (algo === 'neural') {
+        setP(0.08, 'Cargando el modelo y escuchando melodía y bajos… (la primera vez descarga unos 15 MB)');
+        ({ notes: raw, bass } = await analyzeNeural(samples, ANALYSIS_SR, { onProgress: (p) => setP(0.08 + p * 0.87) }));
+      } else {
+        setP(0.08, 'Buscando la melodía…');
+        const r = await analyzeBuffer(samples, ANALYSIS_SR, {
+          frameSize: 2048, hop: 256, algorithm: algo, detector: { minRms: 0.02 },
+          onProgress: (p) => setP(0.08 + p * 0.6),
+        });
+        raw = r.notes;
+        setP(0.7, 'Escuchando los bajos…');
+        bass = await analyzeBass(samples, ANALYSIS_SR, { melodyFrames: r.frames, onProgress: (p) => setP(0.7 + p * 0.25) });
+      }
       setP(0.97, 'Calculando tempo y tablatura…');
       const melody = foldToInstrument(t, cleanNotes(raw));
       const song = songFromAnalysis({ title: q('[name=title]').value.trim() || file.name, tuningId: t.id, melody, bass, meter: q('[name=meter]').value, duration: decoded.duration });

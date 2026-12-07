@@ -53,7 +53,7 @@ Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir
 1. **Corpus etiquetado.** 20–30 fragmentos reales (videos de referencia, grabaciones propias) con las notas anotadas a mano (CSV: inicio, fin, nota). La app ya exporta CSV: se corrige el CSV y queda como referencia.
 2. **Evaluación con audio real.** Extender `eval-pitch.mjs` para leer WAV + CSV y reportar F1 por nota y errores de octava.
 3. **Ajuste de parámetros** (`oddRatio`, `melodyBias`, `harmonicDecay`, `minClarity`, `minNoteSec`) con barrido automático sobre ese corpus.
-4. **Voz cantada.** En vallenato la voz suele ir más alta que el acordeón. Cuando haya canto, el sesgo hacia la voz aguda la puede confundir con la melodía. Opciones: separación de fuentes con un modelo (Demucs/Spleeter, procesado fuera del navegador) o un modelo neuronal de pitch (CREPE/SPICE con TensorFlow.js).
+4. **Voz cantada.** En vallenato la voz suele ir más alta que el acordeón. Cuando haya canto, el sesgo hacia la voz aguda la puede confundir con la melodía. *Abordado con el modelo neuronal (ver abajo), entrenado con voces reales separadas con Demucs.*
 5. **Notas simultáneas.** Hoy se extrae una sola línea melódica. Las terceras y sextas paralelas (muy típicas) requieren un detector polifónico.
 
 ## Sonido
@@ -62,12 +62,21 @@ El sonido se sintetiza (no hay muestras grabadas), calibrado con una grabación 
 perfil de armónicos por registro, trémolo casi seco (~4 cents; la medición dio mediana de 3 cents) y poco ruido de aire.
 Error medio frente a la grabación: 1,7 dB (grave), 4,5 dB (medio), 1,9 dB (agudo).
 Para recalibrar con otro instrumento: `tools/extraer-notas.mjs` + `tools/calibrar-sonido.py` y pegar el resultado en `PROFILE` de `js/reed.js`.
-Siguiente nivel: muestreo del acordeón propio (grabar cada botón cerrando y abriendo).
+
+**Muestras reales (en curso).** La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) se publica en `samples/cinco-letras/`; si existe, la app suena con él y transpone a las otras afinaciones. El sintetizado queda como respaldo y como opción.
+
+## Modelo neuronal (AcordNet)
+
+- **Datos:** mezclas sintéticas generadas al vuelo con las muestras reales (melodía que respeta el fuelle, terceras y sextas, bajo–acorde en la misma dirección, caja y guacharaca, voces reales separadas con Demucs, sala y ruido), transpuestas a las 11 afinaciones. Etiquetas exactas por cuadro.
+- **Modelo:** CNN pequeña con apilado armónico (idea tipo Basic Pitch) y convoluciones dilatadas en el tiempo; ~67 mil parámetros con ancho 16, ~7 millones de operaciones por cuadro. Predice notas de la mano derecha (sonando y ataque, polifónico) y la mano izquierda (bajo / acorde mayor / menor × 12, y golpes).
+- **Navegador:** onnxruntime-web desde jsDelivr; los rasgos y la decodificación en JS son idénticos a Python (`tools/test-neural.mjs` lo comprueba: diferencias < 2·10⁻⁶).
+- **Estado:** canalización completa y probada con un paquete sintético en CPU. Falta: grabar el acordeón, separar voces de 20–50 videos, entrenar en la RTX 4050 y medir con 5–10 fragmentos reales corregidos.
+- **Siguiente:** usar las terceras y sextas que ya detecta el modelo (hoy la app se queda con la voz aguda) y predecir el fuelle directamente.
 
 ## Pendiente de validar con un acordeonero
 
-- [ ] Octava real de los botones auxiliares y registro absoluto de cada afinación.
-- [ ] Calidad de los acordes de los bajos (mayor/menor) y cuáles son bajo y cuáles acorde.
+- [ ] Octava real de los botones auxiliares y registro absoluto de cada afinación. *(La grabadora la mide: revisar el reporte del paquete y corregir `BASE` en `js/instrument.js`.)*
+- [ ] Calidad de los acordes de los bajos (mayor/menor) y cuáles son bajo y cuáles acorde. *(También sale del reporte de la grabadora.)*
 - [ ] Datos de las afinaciones de taller (nombres, transposiciones). La tabla dice que "Cinco Letras" viene de cinco caracteres en el cifrado, pero "Bb Eb Ab" tiene seis: verificar el origen del nombre.
 - [ ] Digitaciones sugeridas frente a las del método de referencia, sobre todo la cromática.
 - [ ] Unidad 6 (paseo, merengue, son, puya): compás, patrones de bajo, caja y guacharaca.
