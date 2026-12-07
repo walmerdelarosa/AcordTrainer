@@ -1,6 +1,7 @@
-// Sonido: lengüetas de acordeón modeladas (ver reed.js) y percusión (guacharaca y caja)
-// para el metrónomo. Sin muestras grabadas.
+// Sonido: muestras grabadas del acordeón real cuando existen (sampler.js) y, si no,
+// lengüetas modeladas (reed.js). Percusión sintetizada (guacharaca y caja) para el metrónomo.
 import { reedVoice } from './reed.js';
+import { sampler } from './sampler.js';
 
 let ctx = null, master = null, noiseBuf = null;
 
@@ -14,6 +15,7 @@ export function audioCtx() {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    sampler.load(ctx);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -30,11 +32,35 @@ export function createBus(gain = 1) {
 
 const kindOf = (bass, chord) => (bass ? (chord ? 'acorde' : 'bajo') : 'melodia');
 
+/** Voz de melodía: muestra grabada si hay, si no sintetizada. */
+function melodyVoice(c, dest, midi, { t0, gain, kind }) {
+  if (kind === 'melodia' && sampler.active('melodia')) {
+    const hit = sampler.find('melodia', midi);
+    if (hit) return sampler.voice(c, dest, hit, { t0, gain });
+  }
+  return reedVoice(c, dest, midi, { t0, gain, kind });
+}
+
+/**
+ * Voz de la mano izquierda. kind 'bajo' | 'acorde', pc = raíz (0–11).
+ * Con muestras suena el botón grabado (el acorde real del instrumento); sin muestras,
+ * bajo = nota grave y acorde = tríada sintetizada.
+ */
+function bassVoices(c, dest, kind, pc, { t0, gain = 0.5, quality = 'mayor' }) {
+  if (sampler.active(kind)) {
+    const hit = sampler.find(kind, pc);
+    if (hit) return [sampler.voice(c, dest, hit, { t0, gain })];
+  }
+  if (kind === 'bajo') return [reedVoice(c, dest, 36 + pc, { t0, gain, kind: 'bajo' })];
+  const r = 48 + pc;
+  return [r, r + (quality === 'menor' ? 3 : 4), r + 7].map((m, i) => reedVoice(c, dest, m, { t0, gain: i ? gain * 0.4 : gain * 0.45, kind: 'acorde' }));
+}
+
 /** Nota con duración fija (secuencias, reproductor). */
 export function playMidi(midi, dur = 0.5, { when = 0, at = null, gain = 0.5, bass = false, chord = false, dest } = {}) {
   const c = audioCtx();
   const t0 = at ?? c.currentTime + when;
-  const v = reedVoice(c, dest || master, midi, { t0, gain, kind: kindOf(bass, chord) });
+  const v = melodyVoice(c, dest || master, midi, { t0, gain, kind: kindOf(bass, chord) });
   v.release(t0 + dur);
 }
 
@@ -42,17 +68,31 @@ export function playChord(midis, dur = 1.0, opts = {}) {
   midis.forEach((m) => playMidi(m, dur, { gain: 0.22, chord: true, ...opts }));
 }
 
+/** Golpe de bajo o acorde con duración fija. */
+export function playBass(kind, pc, dur = 0.3, { when = 0, at = null, gain = 0.5, quality = 'mayor', dest } = {}) {
+  const c = audioCtx();
+  const t0 = at ?? c.currentTime + when;
+  bassVoices(c, dest || master, kind, ((pc % 12) + 12) % 12, { t0, gain, quality }).forEach((v) => v.release(t0 + dur));
+}
+
 // ----- Notas sostenidas (teclado de PC / pantalla) -----
 const held = new Map();
 export function noteOn(key, midi, { bass = false, chord = false, gain = 0.45 } = {}) {
   noteOff(key);
   const c = audioCtx();
-  held.set(key, reedVoice(c, master, midi, { t0: c.currentTime, gain, kind: kindOf(bass, chord) }));
+  held.set(key, [melodyVoice(c, master, midi, { t0: c.currentTime, gain, kind: kindOf(bass, chord) })]);
+}
+/** Bajo o acorde sostenido (botonera de bajos). */
+export function bassOn(key, kind, pc, { gain = 0.5, quality = 'mayor' } = {}) {
+  noteOff(key);
+  const c = audioCtx();
+  held.set(key, bassVoices(c, master, kind, ((pc % 12) + 12) % 12, { t0: c.currentTime, gain, quality }));
 }
 export function noteOff(key) {
   const v = held.get(key);
   if (!v) return;
-  v.release(audioCtx().currentTime);
+  const t = audioCtx().currentTime;
+  v.forEach((x) => x.release(t));
   held.delete(key);
 }
 export function allNotesOff() { [...held.keys()].forEach(noteOff); }
