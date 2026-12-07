@@ -329,3 +329,16 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 }
 .rail-kb, .sheet-kb { align-items: flex-start; }
 .rail-sheet .rail-bellows .muted { color: #fff; opacity: .85; }
+
+/* ---------- Grabar mi acordeón ---------- */
+.rec-current h2 { margin: .2rem 0; }
+.rec-kb { max-width: 360px; }
+.rec-bar { margin: .4rem 0; }
+.rec-row { display: flex; flex-direction: column; gap: .25rem; margin: .5rem 0; }
+.rec-row > div { display: flex; flex-wrap: wrap; gap: .25rem; }
+.rec-cell { font: inherit; font-size: .78rem; min-width: 2.6rem; padding: .2rem .3rem; border: 2px solid var(--line); border-radius: 5px; background: #f2ead6; cursor: pointer; }
+.rec-cell.ok { background: var(--pull-soft); border-color: var(--pull); }
+.rec-cell.oct { background: #fff0c2; border-color: var(--amarillo); }
+.rec-cell.bad { background: var(--push-soft); border-color: var(--push); }
+.rec-cell.cur { outline: 3px solid var(--negro); outline-offset: 1px; }
+.dot.ok { background: var(--pull); } .dot.oct { background: var(--amarillo); } .dot.bad { background: var(--push); }

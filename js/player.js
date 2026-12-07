@@ -1,7 +1,6 @@
 // Reproductor de canciones con planificador anticipado (estable a cualquier velocidad y en bucle).
-import { audioCtx, createBus, playMidi, playChord, guacharaca, caja } from './audio.js';
+import { audioCtx, createBus, playMidi, playBass, guacharaca, caja } from './audio.js';
 import { METERS, ticksPerMeasure } from './rhythm.js';
-import { bassMidis } from './song.js';
 
 export class SongPlayer {
   constructor(song, { onTick, onEnd } = {}) {
@@ -74,9 +73,8 @@ export class SongPlayer {
       if (at >= c.currentTime - 0.02) {
         if (e.type === 'n') playMidi(e.n.midi, Math.max(0.08, e.n.dur * td * 0.97), { at, dest: this.bus, gain: 0.45 });
         else if (e.type === 'b') {
-          const ms = bassMidis(e.b);
-          if (ms.length === 1) playMidi(ms[0], Math.min(0.35, e.b.dur * td), { at, dest: this.bus, bass: true, gain: 0.5 });
-          else playChord(ms, Math.min(0.3, e.b.dur * td), { at, dest: this.bus, bass: true });
+          const chord = e.b.kind !== 'bajo';
+          playBass(e.b.kind, e.b.pc, Math.min(chord ? 0.3 : 0.35, e.b.dur * td), { at, dest: this.bus, quality: e.b.quality || 'mayor', gain: chord ? 0.45 : 0.5 });
         } else if (e.type === 'downbeat') { caja(at, { dest: this.bus }); guacharaca(at, { strong: true, dest: this.bus }); }
         else if (e.type === 'beat') guacharaca(at, { strong: true, dest: this.bus });
         else guacharaca(at, { dest: this.bus });
