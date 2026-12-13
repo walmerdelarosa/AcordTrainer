@@ -1,6 +1,1342 @@
 {
  "version": 1,
  "tuning": "cinco-letras",
- "note": "Vacío: descomprime aquí el paquete que descarga la página Grabar mi acordeón (reemplaza este archivo).",
- "samples": []
+ "sampleRate": 32000,
+ "created": "2026-12-13T23:31:30Z",
+ "recorded": "2026-12-13T23:16:46.035Z",
+ "note": "Muestras de un acordeón diatónico real, una por botón y dirección del fuelle. loopStart/loopEnd en segundos.",
+ "processing": "tools/pulir-muestras.py: paso alto, reducción de ruido entre armónicos, sostenido aplanado, bucle con fundido de 80 ms, nivel común.",
+ "samples": [
+  {
+   "id": "afuera-1-push",
+   "kind": "melodia",
+   "btnId": "afuera-1",
+   "dir": "push",
+   "midi": 64,
+   "file": "afuera-1-push.wav",
+   "loopStart": 0.20766,
+   "loopEnd": 1.05322,
+   "measured": {
+    "midi": 64,
+    "cents": 1,
+    "name": "Mi4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-2-push",
+   "kind": "melodia",
+   "btnId": "afuera-2",
+   "dir": "push",
+   "midi": 58,
+   "file": "afuera-2-push.wav",
+   "loopStart": 0.21719,
+   "loopEnd": 0.92881,
+   "measured": {
+    "midi": 58,
+    "cents": -13,
+    "name": "Si♭3"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-3-push",
+   "kind": "melodia",
+   "btnId": "afuera-3",
+   "dir": "push",
+   "midi": 62,
+   "file": "afuera-3-push.wav",
+   "loopStart": 0.21319,
+   "loopEnd": 0.866,
+   "measured": {
+    "midi": 62,
+    "cents": 5,
+    "name": "Re4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-4-push",
+   "kind": "melodia",
+   "btnId": "afuera-4",
+   "dir": "push",
+   "midi": 65,
+   "file": "afuera-4-push.wav",
+   "loopStart": 0.21184,
+   "loopEnd": 1.18816,
+   "measured": {
+    "midi": 65,
+    "cents": 1,
+    "name": "Fa4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-5-push",
+   "kind": "melodia",
+   "btnId": "afuera-5",
+   "dir": "push",
+   "midi": 70,
+   "file": "afuera-5-push.wav",
+   "loopStart": 0.21031,
+   "loopEnd": 0.73069,
+   "measured": {
+    "midi": 70,
+    "cents": -3,
+    "name": "Si♭4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-6-push",
+   "kind": "melodia",
+   "btnId": "afuera-6",
+   "dir": "push",
+   "midi": 74,
+   "file": "afuera-6-push.wav",
+   "loopStart": 0.20991,
+   "loopEnd": 0.80231,
+   "measured": {
+    "midi": 74,
+    "cents": 5,
+    "name": "Re5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-7-push",
+   "kind": "melodia",
+   "btnId": "afuera-7",
+   "dir": "push",
+   "midi": 77,
+   "file": "afuera-7-push.wav",
+   "loopStart": 0.20422,
+   "loopEnd": 0.93022,
+   "measured": {
+    "midi": 77,
+    "cents": -5,
+    "name": "Fa5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-8-push",
+   "kind": "melodia",
+   "btnId": "afuera-8",
+   "dir": "push",
+   "midi": 82,
+   "file": "afuera-8-push.wav",
+   "loopStart": 0.20838,
+   "loopEnd": 1.13481,
+   "measured": {
+    "midi": 82,
+    "cents": 5,
+    "name": "Si♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-9-push",
+   "kind": "melodia",
+   "btnId": "afuera-9",
+   "dir": "push",
+   "midi": 86,
+   "file": "afuera-9-push.wav",
+   "loopStart": 0.21878,
+   "loopEnd": 0.92203,
+   "measured": {
+    "midi": 86,
+    "cents": -3,
+    "name": "Re6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-10-push",
+   "kind": "melodia",
+   "btnId": "afuera-10",
+   "dir": "push",
+   "midi": 89,
+   "file": "afuera-10-push.wav",
+   "loopStart": 0.20603,
+   "loopEnd": 1.18353,
+   "measured": {
+    "midi": 89,
+    "cents": -7,
+    "name": "Fa6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-1-push",
+   "kind": "melodia",
+   "btnId": "medio-1",
+   "dir": "push",
+   "midi": 69,
+   "file": "medio-1-push.wav",
+   "loopStart": 0.21053,
+   "loopEnd": 0.96344,
+   "measured": {
+    "midi": 69,
+    "cents": -6,
+    "name": "La4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-2-push",
+   "kind": "melodia",
+   "btnId": "medio-2",
+   "dir": "push",
+   "midi": 58,
+   "file": "medio-2-push.wav",
+   "loopStart": 0.21475,
+   "loopEnd": 0.97716,
+   "measured": {
+    "midi": 58,
+    "cents": 3,
+    "name": "Si♭3"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-3-push",
+   "kind": "melodia",
+   "btnId": "medio-3",
+   "dir": "push",
+   "midi": 63,
+   "file": "medio-3-push.wav",
+   "loopStart": 0.21206,
+   "loopEnd": 0.79341,
+   "measured": {
+    "midi": 63,
+    "cents": 3,
+    "name": "Mi♭4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-4-push",
+   "kind": "melodia",
+   "btnId": "medio-4",
+   "dir": "push",
+   "midi": 67,
+   "file": "medio-4-push.wav",
+   "loopStart": 0.20675,
+   "loopEnd": 0.73394,
+   "measured": {
+    "midi": 67,
+    "cents": 14,
+    "name": "Sol4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-5-push",
+   "kind": "melodia",
+   "btnId": "medio-5",
+   "dir": "push",
+   "midi": 70,
+   "file": "medio-5-push.wav",
+   "loopStart": 0.21306,
+   "loopEnd": 1.26963,
+   "measured": {
+    "midi": 70,
+    "cents": -1,
+    "name": "Si♭4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-6-push",
+   "kind": "melodia",
+   "btnId": "medio-6",
+   "dir": "push",
+   "midi": 75,
+   "file": "medio-6-push.wav",
+   "loopStart": 0.21059,
+   "loopEnd": 1.363,
+   "measured": {
+    "midi": 75,
+    "cents": 1,
+    "name": "Mi♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-7-push",
+   "kind": "melodia",
+   "btnId": "medio-7",
+   "dir": "push",
+   "midi": 79,
+   "file": "medio-7-push.wav",
+   "loopStart": 0.20438,
+   "loopEnd": 0.91763,
+   "measured": {
+    "midi": 79,
+    "cents": 11,
+    "name": "Sol5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-8-push",
+   "kind": "melodia",
+   "btnId": "medio-8",
+   "dir": "push",
+   "midi": 82,
+   "file": "medio-8-push.wav",
+   "loopStart": 0.21341,
+   "loopEnd": 1.21466,
+   "measured": {
+    "midi": 82,
+    "cents": 12,
+    "name": "Si♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-9-push",
+   "kind": "melodia",
+   "btnId": "medio-9",
+   "dir": "push",
+   "midi": 87,
+   "file": "medio-9-push.wav",
+   "loopStart": 0.21013,
+   "loopEnd": 0.58556,
+   "measured": {
+    "midi": 87,
+    "cents": 10,
+    "name": "Mi♭6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-10-push",
+   "kind": "melodia",
+   "btnId": "medio-10",
+   "dir": "push",
+   "midi": 91,
+   "file": "medio-10-push.wav",
+   "loopStart": 0.20872,
+   "loopEnd": 0.81403,
+   "measured": {
+    "midi": 91,
+    "cents": 6,
+    "name": "Sol6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-11-push",
+   "kind": "melodia",
+   "btnId": "medio-11",
+   "dir": "push",
+   "midi": 94,
+   "file": "medio-11-push.wav",
+   "loopStart": 0.20647,
+   "loopEnd": 1.15494,
+   "measured": {
+    "midi": 94,
+    "cents": 0,
+    "name": "Si♭6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-2-push",
+   "kind": "melodia",
+   "btnId": "adentro-2",
+   "dir": "push",
+   "midi": 63,
+   "file": "adentro-2-push.wav",
+   "loopStart": 0.21606,
+   "loopEnd": 1.02722,
+   "measured": {
+    "midi": 63,
+    "cents": -9,
+    "name": "Mi♭4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-3-push",
+   "kind": "melodia",
+   "btnId": "adentro-3",
+   "dir": "push",
+   "midi": 68,
+   "file": "adentro-3-push.wav",
+   "loopStart": 0.20944,
+   "loopEnd": 1.26156,
+   "measured": {
+    "midi": 68,
+    "cents": -12,
+    "name": "La♭4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-4-push",
+   "kind": "melodia",
+   "btnId": "adentro-4",
+   "dir": "push",
+   "midi": 72,
+   "file": "adentro-4-push.wav",
+   "loopStart": 0.21481,
+   "loopEnd": 0.91931,
+   "measured": {
+    "midi": 72,
+    "cents": -16,
+    "name": "Do5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-5-push",
+   "kind": "melodia",
+   "btnId": "adentro-5",
+   "dir": "push",
+   "midi": 75,
+   "file": "adentro-5-push.wav",
+   "loopStart": 0.21684,
+   "loopEnd": 1.19125,
+   "measured": {
+    "midi": 75,
+    "cents": -2,
+    "name": "Mi♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-6-push",
+   "kind": "melodia",
+   "btnId": "adentro-6",
+   "dir": "push",
+   "midi": 80,
+   "file": "adentro-6-push.wav",
+   "loopStart": 0.215,
+   "loopEnd": 1.18322,
+   "measured": {
+    "midi": 80,
+    "cents": -1,
+    "name": "La♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-7-push",
+   "kind": "melodia",
+   "btnId": "adentro-7",
+   "dir": "push",
+   "midi": 84,
+   "file": "adentro-7-push.wav",
+   "loopStart": 0.20922,
+   "loopEnd": 0.96816,
+   "measured": {
+    "midi": 84,
+    "cents": -4,
+    "name": "Do6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-8-push",
+   "kind": "melodia",
+   "btnId": "adentro-8",
+   "dir": "push",
+   "midi": 87,
+   "file": "adentro-8-push.wav",
+   "loopStart": 0.20072,
+   "loopEnd": 0.97272,
+   "measured": {
+    "midi": 87,
+    "cents": -6,
+    "name": "Mi♭6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-10-push",
+   "kind": "melodia",
+   "btnId": "adentro-10",
+   "dir": "push",
+   "midi": 96,
+   "file": "adentro-10-push.wav",
+   "loopStart": 0.21559,
+   "loopEnd": 1.37919,
+   "measured": {
+    "midi": 96,
+    "cents": -3,
+    "name": "Do7"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-4-pull",
+   "kind": "melodia",
+   "btnId": "afuera-4",
+   "dir": "pull",
+   "midi": 67,
+   "file": "afuera-4-pull.wav",
+   "loopStart": 0.21166,
+   "loopEnd": 0.86466,
+   "measured": {
+    "midi": 67,
+    "cents": 0,
+    "name": "Sol4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-5-pull",
+   "kind": "melodia",
+   "btnId": "afuera-5",
+   "dir": "pull",
+   "midi": 69,
+   "file": "afuera-5-pull.wav",
+   "loopStart": 0.21038,
+   "loopEnd": 1.2655,
+   "measured": {
+    "midi": 69,
+    "cents": 8,
+    "name": "La4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-6-pull",
+   "kind": "melodia",
+   "btnId": "afuera-6",
+   "dir": "pull",
+   "midi": 72,
+   "file": "afuera-6-pull.wav",
+   "loopStart": 0.20459,
+   "loopEnd": 1.38397,
+   "measured": {
+    "midi": 72,
+    "cents": -4,
+    "name": "Do5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-7-pull",
+   "kind": "melodia",
+   "btnId": "afuera-7",
+   "dir": "pull",
+   "midi": 75,
+   "file": "afuera-7-pull.wav",
+   "loopStart": 0.21241,
+   "loopEnd": 1.30722,
+   "measured": {
+    "midi": 75,
+    "cents": -10,
+    "name": "Mi♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-8-pull",
+   "kind": "melodia",
+   "btnId": "afuera-8",
+   "dir": "pull",
+   "midi": 79,
+   "file": "afuera-8-pull.wav",
+   "loopStart": 0.20309,
+   "loopEnd": 1.35381,
+   "measured": {
+    "midi": 79,
+    "cents": -3,
+    "name": "Sol5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-9-pull",
+   "kind": "melodia",
+   "btnId": "afuera-9",
+   "dir": "pull",
+   "midi": 81,
+   "file": "afuera-9-pull.wav",
+   "loopStart": 0.20009,
+   "loopEnd": 0.72525,
+   "measured": {
+    "midi": 81,
+    "cents": 0,
+    "name": "La5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-10-pull",
+   "kind": "melodia",
+   "btnId": "afuera-10",
+   "dir": "pull",
+   "midi": 84,
+   "file": "afuera-10-pull.wav",
+   "loopStart": 0.20062,
+   "loopEnd": 1.32691,
+   "measured": {
+    "midi": 84,
+    "cents": -4,
+    "name": "Do6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-1-pull",
+   "kind": "melodia",
+   "btnId": "medio-1",
+   "dir": "pull",
+   "midi": 71,
+   "file": "medio-1-pull.wav",
+   "loopStart": 0.21003,
+   "loopEnd": 1.26603,
+   "measured": {
+    "midi": 71,
+    "cents": 7,
+    "name": "Si4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-2-pull",
+   "kind": "melodia",
+   "btnId": "medio-2",
+   "dir": "pull",
+   "midi": 62,
+   "file": "medio-2-pull.wav",
+   "loopStart": 0.21881,
+   "loopEnd": 0.84119,
+   "measured": {
+    "midi": 62,
+    "cents": 15,
+    "name": "Re4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-3-pull",
+   "kind": "melodia",
+   "btnId": "medio-3",
+   "dir": "pull",
+   "midi": 65,
+   "file": "medio-3-pull.wav",
+   "loopStart": 0.21038,
+   "loopEnd": 1.33925,
+   "measured": {
+    "midi": 65,
+    "cents": 7,
+    "name": "Fa4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-4-pull",
+   "kind": "melodia",
+   "btnId": "medio-4",
+   "dir": "pull",
+   "midi": 68,
+   "file": "medio-4-pull.wav",
+   "loopStart": 0.21275,
+   "loopEnd": 1.10644,
+   "measured": {
+    "midi": 68,
+    "cents": 3,
+    "name": "La♭4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-5-pull",
+   "kind": "melodia",
+   "btnId": "medio-5",
+   "dir": "pull",
+   "midi": 72,
+   "file": "medio-5-pull.wav",
+   "loopStart": 0.20763,
+   "loopEnd": 1.3535,
+   "measured": {
+    "midi": 72,
+    "cents": 6,
+    "name": "Do5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-6-pull",
+   "kind": "melodia",
+   "btnId": "medio-6",
+   "dir": "pull",
+   "midi": 74,
+   "file": "medio-6-pull.wav",
+   "loopStart": 0.21141,
+   "loopEnd": 1.16056,
+   "measured": {
+    "midi": 74,
+    "cents": -5,
+    "name": "Re5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-7-pull",
+   "kind": "melodia",
+   "btnId": "medio-7",
+   "dir": "pull",
+   "midi": 77,
+   "file": "medio-7-pull.wav",
+   "loopStart": 0.21013,
+   "loopEnd": 1.02456,
+   "measured": {
+    "midi": 77,
+    "cents": 0,
+    "name": "Fa5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-8-pull",
+   "kind": "melodia",
+   "btnId": "medio-8",
+   "dir": "pull",
+   "midi": 80,
+   "file": "medio-8-pull.wav",
+   "loopStart": 0.21869,
+   "loopEnd": 1.30597,
+   "measured": {
+    "midi": 80,
+    "cents": 11,
+    "name": "La♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-9-pull",
+   "kind": "melodia",
+   "btnId": "medio-9",
+   "dir": "pull",
+   "midi": 84,
+   "file": "medio-9-pull.wav",
+   "loopStart": 0.22078,
+   "loopEnd": 0.93612,
+   "measured": {
+    "midi": 84,
+    "cents": 13,
+    "name": "Do6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-10-pull",
+   "kind": "melodia",
+   "btnId": "medio-10",
+   "dir": "pull",
+   "midi": 86,
+   "file": "medio-10-pull.wav",
+   "loopStart": 0.20062,
+   "loopEnd": 1.26075,
+   "measured": {
+    "midi": 86,
+    "cents": 11,
+    "name": "Re6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "medio-11-pull",
+   "kind": "melodia",
+   "btnId": "medio-11",
+   "dir": "pull",
+   "midi": 89,
+   "file": "medio-11-pull.wav",
+   "loopStart": 0.21456,
+   "loopEnd": 0.90722,
+   "measured": {
+    "midi": 89,
+    "cents": 5,
+    "name": "Fa6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-1-pull",
+   "kind": "melodia",
+   "btnId": "adentro-1",
+   "dir": "pull",
+   "midi": 76,
+   "file": "adentro-1-pull.wav",
+   "loopStart": 0.21794,
+   "loopEnd": 1.2575,
+   "measured": {
+    "midi": 76,
+    "cents": -1,
+    "name": "Mi5",
+    "octave": 1
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-2-pull",
+   "kind": "melodia",
+   "btnId": "adentro-2",
+   "dir": "pull",
+   "midi": 67,
+   "file": "adentro-2-pull.wav",
+   "loopStart": 0.20297,
+   "loopEnd": 1.23841,
+   "measured": {
+    "midi": 67,
+    "cents": 2,
+    "name": "Sol4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-3-pull",
+   "kind": "melodia",
+   "btnId": "adentro-3",
+   "dir": "pull",
+   "midi": 70,
+   "file": "adentro-3-pull.wav",
+   "loopStart": 0.2125,
+   "loopEnd": 1.05303,
+   "measured": {
+    "midi": 70,
+    "cents": -5,
+    "name": "Si♭4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-4-pull",
+   "kind": "melodia",
+   "btnId": "adentro-4",
+   "dir": "pull",
+   "midi": 73,
+   "file": "adentro-4-pull.wav",
+   "loopStart": 0.2005,
+   "loopEnd": 0.98244,
+   "measured": {
+    "midi": 73,
+    "cents": -15,
+    "name": "Do♯5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-5-pull",
+   "kind": "melodia",
+   "btnId": "adentro-5",
+   "dir": "pull",
+   "midi": 77,
+   "file": "adentro-5-pull.wav",
+   "loopStart": 0.21088,
+   "loopEnd": 1.00562,
+   "measured": {
+    "midi": 77,
+    "cents": -15,
+    "name": "Fa5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-6-pull",
+   "kind": "melodia",
+   "btnId": "adentro-6",
+   "dir": "pull",
+   "midi": 79,
+   "file": "adentro-6-pull.wav",
+   "loopStart": 0.21431,
+   "loopEnd": 1.36912,
+   "measured": {
+    "midi": 79,
+    "cents": -12,
+    "name": "Sol5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-7-pull",
+   "kind": "melodia",
+   "btnId": "adentro-7",
+   "dir": "pull",
+   "midi": 82,
+   "file": "adentro-7-pull.wav",
+   "loopStart": 0.21475,
+   "loopEnd": 0.89712,
+   "measured": {
+    "midi": 82,
+    "cents": 17,
+    "name": "Si♭5"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-8-pull",
+   "kind": "melodia",
+   "btnId": "adentro-8",
+   "dir": "pull",
+   "midi": 85,
+   "file": "adentro-8-pull.wav",
+   "loopStart": 0.22056,
+   "loopEnd": 1.13844,
+   "measured": {
+    "midi": 85,
+    "cents": -6,
+    "name": "Do♯6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-9-pull",
+   "kind": "melodia",
+   "btnId": "adentro-9",
+   "dir": "pull",
+   "midi": 89,
+   "file": "adentro-9-pull.wav",
+   "loopStart": 0.20731,
+   "loopEnd": 0.50919,
+   "measured": {
+    "midi": 89,
+    "cents": 14,
+    "name": "Fa6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "adentro-10-pull",
+   "kind": "melodia",
+   "btnId": "adentro-10",
+   "dir": "pull",
+   "midi": 91,
+   "file": "adentro-10-pull.wav",
+   "loopStart": 0.21656,
+   "loopEnd": 0.80234,
+   "measured": {
+    "midi": 91,
+    "cents": 7,
+    "name": "Sol6"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-0-push",
+   "kind": "bajo",
+   "btnId": "bajo-0-0",
+   "dir": "push",
+   "pc": 7,
+   "file": "bajo-0-0-push.wav",
+   "loopStart": 0.20041,
+   "loopEnd": 0.88062,
+   "measured": {
+    "pc": 7,
+    "name": "Sol",
+    "lowMidi": 43
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-1-push",
+   "kind": "acorde",
+   "btnId": "bajo-0-1",
+   "dir": "push",
+   "pc": 7,
+   "file": "bajo-0-1-push.wav",
+   "loopStart": 0.214,
+   "loopEnd": 0.97303,
+   "measured": {
+    "pc": 7,
+    "name": "Sol mayor",
+    "lowMidi": 43,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-2-push",
+   "kind": "bajo",
+   "btnId": "bajo-0-2",
+   "dir": "push",
+   "pc": 0,
+   "file": "bajo-0-2-push.wav",
+   "loopStart": 0.21025,
+   "loopEnd": 0.70188,
+   "measured": {
+    "pc": 0,
+    "name": "Do",
+    "lowMidi": 36
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-3-push",
+   "kind": "acorde",
+   "btnId": "bajo-0-3",
+   "dir": "push",
+   "pc": 0,
+   "file": "bajo-0-3-push.wav",
+   "loopStart": 0.21678,
+   "loopEnd": 0.876,
+   "measured": {
+    "pc": 0,
+    "name": "Do mayor",
+    "lowMidi": 48,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-4-push",
+   "kind": "bajo",
+   "btnId": "bajo-0-4",
+   "dir": "push",
+   "pc": 1,
+   "file": "bajo-0-4-push.wav",
+   "loopStart": 0.20484,
+   "loopEnd": 0.77775,
+   "measured": {
+    "pc": 1,
+    "name": "Do♯",
+    "lowMidi": 37
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-5-push",
+   "kind": "acorde",
+   "btnId": "bajo-0-5",
+   "dir": "push",
+   "pc": 1,
+   "file": "bajo-0-5-push.wav",
+   "loopStart": 0.21597,
+   "loopEnd": 0.61294,
+   "measured": {
+    "pc": 1,
+    "name": "Do♯ mayor",
+    "lowMidi": 49,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-0-push",
+   "kind": "bajo",
+   "btnId": "bajo-1-0",
+   "dir": "push",
+   "pc": 10,
+   "file": "bajo-1-0-push.wav",
+   "loopStart": 0.20928,
+   "loopEnd": 0.65122,
+   "measured": {
+    "pc": 10,
+    "name": "Si♭",
+    "lowMidi": 46
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-1-push",
+   "kind": "acorde",
+   "btnId": "bajo-1-1",
+   "dir": "push",
+   "pc": 10,
+   "file": "bajo-1-1-push.wav",
+   "loopStart": 0.20103,
+   "loopEnd": 1.35881,
+   "measured": {
+    "pc": 10,
+    "name": "Si♭ mayor",
+    "lowMidi": 46,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-2-push",
+   "kind": "bajo",
+   "btnId": "bajo-1-2",
+   "dir": "push",
+   "pc": 3,
+   "file": "bajo-1-2-push.wav",
+   "loopStart": 0.21688,
+   "loopEnd": 0.94112,
+   "measured": {
+    "pc": 3,
+    "name": "Mi♭",
+    "lowMidi": 39
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-3-push",
+   "kind": "acorde",
+   "btnId": "bajo-1-3",
+   "dir": "push",
+   "pc": 3,
+   "file": "bajo-1-3-push.wav",
+   "loopStart": 0.20772,
+   "loopEnd": 1.20331,
+   "measured": {
+    "pc": 3,
+    "name": "Mi♭ mayor",
+    "lowMidi": 39,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-4-push",
+   "kind": "bajo",
+   "btnId": "bajo-1-4",
+   "dir": "push",
+   "pc": 8,
+   "file": "bajo-1-4-push.wav",
+   "loopStart": 0.21703,
+   "loopEnd": 0.80156,
+   "measured": {
+    "pc": 8,
+    "name": "La♭",
+    "lowMidi": 44
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-5-push",
+   "kind": "acorde",
+   "btnId": "bajo-1-5",
+   "dir": "push",
+   "pc": 8,
+   "file": "bajo-1-5-push.wav",
+   "loopStart": 0.21813,
+   "loopEnd": 0.96322,
+   "measured": {
+    "pc": 8,
+    "name": "La♭ mayor",
+    "lowMidi": 44,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-0-pull",
+   "kind": "bajo",
+   "btnId": "bajo-0-0",
+   "dir": "pull",
+   "pc": 0,
+   "file": "bajo-0-0-pull.wav",
+   "loopStart": 0.21294,
+   "loopEnd": 1.22297,
+   "measured": {
+    "pc": 0,
+    "name": "Do",
+    "lowMidi": 36
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-1-pull",
+   "kind": "acorde",
+   "btnId": "bajo-0-1",
+   "dir": "pull",
+   "pc": 0,
+   "file": "bajo-0-1-pull.wav",
+   "loopStart": 0.21991,
+   "loopEnd": 1.03381,
+   "measured": {
+    "pc": 0,
+    "name": "Do mayor",
+    "lowMidi": 48,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-2-pull",
+   "kind": "bajo",
+   "btnId": "bajo-0-2",
+   "dir": "pull",
+   "pc": 5,
+   "file": "bajo-0-2-pull.wav",
+   "loopStart": 0.20809,
+   "loopEnd": 0.80797,
+   "measured": {
+    "pc": 5,
+    "name": "Fa",
+    "lowMidi": 41
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-3-pull",
+   "kind": "acorde",
+   "btnId": "bajo-0-3",
+   "dir": "pull",
+   "pc": 5,
+   "file": "bajo-0-3-pull.wav",
+   "loopStart": 0.21416,
+   "loopEnd": 0.834,
+   "measured": {
+    "pc": 5,
+    "name": "Fa mayor",
+    "lowMidi": 41,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-4-pull",
+   "kind": "bajo",
+   "btnId": "bajo-0-4",
+   "dir": "pull",
+   "pc": 1,
+   "file": "bajo-0-4-pull.wav",
+   "loopStart": 0.21069,
+   "loopEnd": 1.14669,
+   "measured": {
+    "pc": 1,
+    "name": "Do♯",
+    "lowMidi": 49
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-0-5-pull",
+   "kind": "acorde",
+   "btnId": "bajo-0-5",
+   "dir": "pull",
+   "pc": 1,
+   "file": "bajo-0-5-pull.wav",
+   "loopStart": 0.21419,
+   "loopEnd": 1.24394,
+   "measured": {
+    "pc": 1,
+    "name": "Do♯ mayor",
+    "lowMidi": 49,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-0-pull",
+   "kind": "bajo",
+   "btnId": "bajo-1-0",
+   "dir": "pull",
+   "pc": 5,
+   "file": "bajo-1-0-pull.wav",
+   "loopStart": 0.21709,
+   "loopEnd": 0.8535,
+   "measured": {
+    "pc": 5,
+    "name": "Fa",
+    "lowMidi": 41
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-1-pull",
+   "kind": "acorde",
+   "btnId": "bajo-1-1",
+   "dir": "pull",
+   "pc": 5,
+   "file": "bajo-1-1-pull.wav",
+   "loopStart": 0.22581,
+   "loopEnd": 0.59144,
+   "measured": {
+    "pc": 5,
+    "name": "Fa mayor",
+    "lowMidi": 41,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-2-pull",
+   "kind": "bajo",
+   "btnId": "bajo-1-2",
+   "dir": "pull",
+   "pc": 10,
+   "file": "bajo-1-2-pull.wav",
+   "loopStart": 0.20638,
+   "loopEnd": 1.16322,
+   "measured": {
+    "pc": 10,
+    "name": "Si♭",
+    "lowMidi": 46
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-3-pull",
+   "kind": "acorde",
+   "btnId": "bajo-1-3",
+   "dir": "pull",
+   "pc": 10,
+   "file": "bajo-1-3-pull.wav",
+   "loopStart": 0.21163,
+   "loopEnd": 0.82909,
+   "measured": {
+    "pc": 10,
+    "name": "Si♭ mayor",
+    "lowMidi": 46,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-4-pull",
+   "kind": "bajo",
+   "btnId": "bajo-1-4",
+   "dir": "pull",
+   "pc": 3,
+   "file": "bajo-1-4-pull.wav",
+   "loopStart": 0.21116,
+   "loopEnd": 0.93428,
+   "measured": {
+    "pc": 3,
+    "name": "Mi♭",
+    "lowMidi": 39
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "bajo-1-5-pull",
+   "kind": "acorde",
+   "btnId": "bajo-1-5",
+   "dir": "pull",
+   "pc": 3,
+   "file": "bajo-1-5-pull.wav",
+   "loopStart": 0.20022,
+   "loopEnd": 1.26325,
+   "measured": {
+    "pc": 3,
+    "name": "Mi♭ mayor",
+    "lowMidi": 39,
+    "quality": "mayor"
+   },
+   "verdict": "ok"
+  }
+ ],
+ "excluded": [
+  {
+   "id": "adentro-1-push",
+   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
+  },
+  {
+   "id": "adentro-9-push",
+   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
+  },
+  {
+   "id": "afuera-1-pull",
+   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
+  },
+  {
+   "id": "afuera-2-pull",
+   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
+  },
+  {
+   "id": "afuera-3-pull",
+   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
+  }
+ ]
 }
