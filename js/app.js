@@ -1,7 +1,7 @@
 import * as T from './theory.js';
 import { TUNINGS, getTuning, rowKeys, ROWS } from './instrument.js';
 import { createKeyboard } from './keyboard.js';
-import { playMidi, playSequence, playChord, audioCtx } from './audio.js';
+import { playMidi, playSequence, playChord, playBass, audioCtx } from './audio.js';
 import { LESSONS, UNITS } from './lessons.js';
 import { scaleExercise, chordExercise, intervalExercise, marksFor, rowTonic } from './exercises.js';
 import { mountPractice } from './practice.js';
@@ -12,6 +12,8 @@ import { listSongs, getSong, deleteSong } from './library.js';
 import { icon } from './icons.js';
 import { ctrl } from './controller.js';
 import { mountRails } from './rails.js';
+import { mountRecorder } from './recorder.js';
+import { sampler } from './sampler.js';
 
 // ---------- Estado persistente (best effort) ----------
 const store = {
@@ -100,7 +102,7 @@ function renderWidget(w) {
     case 'quiz': return quizCard(w);
     case 'keyboard': {
       const c = h('<section class="card"><div class="kb-wrap"></div></section>');
-      createKeyboard($('.kb-wrap', c), { tuning: t, mode: w.mode || 'both', onPress: (b, dir) => b.bass ? playMidi(48 + b[dir], 0.6, { bass: true }) : playMidi(b[dir], 0.5) });
+      createKeyboard($('.kb-wrap', c), { tuning: t, mode: w.mode || 'both', onPress: (b, dir) => b.bass ? playBass(b.kind, b[dir], 0.6) : playMidi(b[dir], 0.5) });
       return c;
     }
     case 'links': return h(`<section class="card links"><h3>Videos de referencia</h3><ul>${w.items.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul></section>`);
@@ -116,8 +118,8 @@ function renderWidget(w) {
       const c = h(`<section class="card"><p>${w.chords.map((r, i) => `<b>${['I', 'IV', 'V', 'I'][i]}</b> ${T.nameEs(r)}`).join(' → ')}</p><button class="btn">${icon('play')} Escuchar progresión</button></section>`);
       $('button', c).onclick = () => w.chords.forEach((r, i) => setTimeout(() => {
         const base = 60 + ((T.pcOf(r) - 0 + 12) % 12);
-        playChord(T.triad(r).map((n, k) => base + [0, 4, 7][k]), 0.9);
-        playMidi(base - 24, 0.9, { bass: true });
+        playBass('bajo', T.pcOf(r), 0.45);
+        playBass('acorde', T.pcOf(r), 0.45, { when: 0.45 });
       }, i * 1000));
       return c;
     }
@@ -227,7 +229,12 @@ function viewExplore(main) {
 
 function viewKeyboard(main) {
   main.append(h(`<header class="page-head"><h1>La botonera</h1>
-    <p>Toca con el mouse, con el dedo o con el <b>teclado del computador</b>: cada fila de letras es una hilera y la barra espaciadora es el fuelle. Mantén un botón y cambia el fuelle para oír cómo cambia la nota.</p></header>`));
+    <p>Toca con el mouse, con el dedo o con el <b>teclado del computador</b>: cada fila de letras es una hilera y la barra espaciadora es el fuelle. Mantén un botón y cambia el fuelle para oír cómo cambia la nota.</p>
+    <div class="row-ctrls"><a class="btn ghost sm" href="#/grabar">${icon('mic')} Grabar mi acordeón</a> <span class="muted small snd-info"></span></div></header>`));
+  const info = $('.snd-info', main);
+  const showInfo = () => { info.textContent = sampler.loaded && !sampler.count ? 'Todavía no hay sonido: graba tu acordeón para que los botones suenen.' : ''; };
+  showInfo();
+  state.cleanup.push(sampler.onChange(showInfo));
   const now = h('<p class="now-playing muted">Toca un botón.</p>');
   const host = h('<div></div>');
   main.append(host, now);
@@ -275,7 +282,9 @@ function viewAbout(main) {
     <ul><li>La melodía se detecta con un método espectral que tolera caja, guacharaca y bajos.</li>
       <li>La mano izquierda (bajo y acorde) se detecta aparte. Como el fuelle es uno solo, los bajos ayudan a decidir si la melodía va cerrando o abriendo.</li>
       <li>El tempo sale de los golpes de los bajos y la melodía, y las notas se ajustan a la rejilla del compás.</li>
+      <li>Si está publicado el modelo neuronal, se usa en su lugar: lo entrenamos con mezclas hechas de grabaciones del acordeón real y voces reales, para que encuentre el acordeón debajo del canto.</li>
       <li>El resultado se descarga en MusicXML (MuseScore, Finale, Sibelius, Dorico, Guitar Pro), MIDI o CSV.</li></ul>
+    <h3>Sonido</h3><p>La app suena con grabaciones de un acordeón real: cada botón, cerrando y abriendo. No usa sonido sintetizado. Puedes grabar el tuyo en Botonera → Grabar mi acordeón.</p>
     <h3>Qué falta validar</h3><ul>
       <li>Octava exacta de los botones auxiliares (el primero de cada hilera) y registro absoluto de cada afinación.</li>
       <li>Calidad (mayor o menor) de los acordes de los bajos.</li>
@@ -294,6 +303,7 @@ const ROUTES = [
   [/^#\/cancion\/([\w-]+)$/, viewSong, 'canciones'],
   [/^#\/practicar$/, (m) => mountPractice(m, state, exerciseFactory), 'practicar'],
   [/^#\/video$/, (m) => mountVideo(m, state), 'video'],
+  [/^#\/grabar$/, (m) => mountRecorder(m, state), 'teclado'],
   [/^#\/acerca$/, viewAbout, 'acerca'],
 ];
 
@@ -317,6 +327,20 @@ function route() {
   }
   viewLearn(main);
 }
+
+// Aviso cuando se toca algo que todavía no está grabado (una vez por tipo y sesión)
+const warned = new Set();
+sampler.onMissing((kind) => {
+  if (warned.has(kind) || location.hash === '#/grabar') return;
+  warned.add(kind);
+  const what = { melodia: 'los pitos', bajo: 'los bajos', acorde: 'los acordes' }[kind];
+  const t = h(`<div class="toast" role="status">Todavía no hay grabaciones de ${what}, por eso no suenan. <a href="#/grabar">Grabar mi acordeón</a> <button class="btn ghost xs" aria-label="Cerrar">✕</button></div>`);
+  $('button', t).onclick = () => t.remove();
+  $('a', t).onclick = () => t.remove();
+  document.querySelectorAll('.toast').forEach((x) => x.remove());
+  document.body.append(t);
+  setTimeout(() => t.remove(), 9000);
+});
 
 window.addEventListener('hashchange', route);
 document.addEventListener('pointerdown', () => audioCtx(), { once: true });

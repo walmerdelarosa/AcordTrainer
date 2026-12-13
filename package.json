@@ -7,7 +7,7 @@
   "author": "Walmer De la Rosa Guerrero",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tools/test-model.mjs",
+    "test": "node tools/test-model.mjs && node tools/test-samples.mjs",
     "eval": "node tools/eval-pitch.mjs --algo salience"
   }
 }
