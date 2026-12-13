@@ -58,7 +58,9 @@ Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir
 
 ## Sonido
 
-La app suena **solo con grabaciones del acordeón real**; el sintetizador se eliminó. La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) se publica en `samples/cinco-letras/` y se transpone a las otras afinaciones. Un botón sin grabar suena con la grabación más cercana; si un tipo (pitos, bajos o acordes) no tiene ninguna, no suena y la app avisa. La guacharaca y la caja del metrónomo siguen generadas por código.
+La app suena **solo con grabaciones del acordeón real**; el sintetizador se eliminó. La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) se publica en `samples/cinco-letras/` y se transpone a las otras afinaciones. Un botón sin grabar suena con la grabación más cercana; si un tipo (pitos, bajos o acordes) no tiene ninguna, no suena y la app avisa.
+
+Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra el retumbo, reducción de ruido entre armónicos, sostenido aplanado, bucle que respeta el latido del trémolo con fundido de 80 ms). La grabadora hace lo mismo al grabar, salvo la reducción de ruido, y rechaza las tomas donde el retumbo tapa la nota. Primer paquete (dic. 2026): 81 de 86 sonidos; 5 pitos para regrabar. La guacharaca y la caja del metrónomo siguen generadas por código.
 
 ## Modelo neuronal (AcordNet)
 
@@ -70,8 +72,9 @@ La app suena **solo con grabaciones del acordeón real**; el sintetizador se eli
 
 ## Pendiente de validar con un acordeonero
 
-- [ ] Octava real de los botones auxiliares y registro absoluto de cada afinación. *(La grabadora la mide: revisar el reporte del paquete y corregir `BASE` en `js/instrument.js`.)*
-- [ ] Calidad de los acordes de los bajos (mayor/menor) y cuáles son bajo y cuáles acorde. *(También sale del reporte de la grabadora.)*
+- [x] Octava real de los botones auxiliares en Cinco Letras, medida con un acordeón real (dic. 2026): el auxiliar de adentro suena Fa♯5 / Mi5 (una octava arriba de lo que decía el mapa; corregido en `BASE`). Los de afuera y del medio coinciden. Falta el registro absoluto de las otras afinaciones.
+- [x] Bajos y acordes de Cinco Letras: coinciden con el mapa y con la tabla de referencia del instrumento; los 12 acordes son mayores. *(El primer reporte de la grabadora marcaba bajos "distintos" por un error de medición: el micrófono no capta la fundamental y se tomaba un armónico. Corregido con suma de armónicos.)*
+- [ ] Posible lengüeta una octava más grave en los pitos (acordeón de tres voces): confirmar con el fabricante o el afinador. La medición ya no la confunde con un error de octava.
 - [ ] Datos de las afinaciones de taller (nombres, transposiciones). La tabla dice que "Cinco Letras" viene de cinco caracteres en el cifrado, pero "Bb Eb Ab" tiene seis: verificar el origen del nombre.
 - [ ] Digitaciones sugeridas frente a las del método de referencia, sobre todo la cromática.
 - [ ] Unidad 6 (paseo, merengue, son, puya): compás, patrones de bajo, caja y guacharaca.
