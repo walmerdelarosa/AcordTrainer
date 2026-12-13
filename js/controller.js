@@ -1,6 +1,6 @@
 // Instrumento único de la app: sonido, fuelle y teclado del PC, compartidos por todas las
 // botoneras en pantalla (los costados, la página Botonera, la práctica).
-import { noteOn, noteOff, allNotesOff } from './audio.js';
+import { noteOn, noteOff, bassOn, allNotesOff } from './audio.js';
 import { attachKeys, hintsFor } from './pckeys.js';
 import { buttons, bassButtons } from './instrument.js';
 
@@ -31,13 +31,9 @@ const index = () => {
 };
 
 function sound(id, b, on) {
-  if (!on) { noteOff(id); noteOff(id + 'c3'); noteOff(id + 'c5'); return; }
-  const midi = midiOf(b, dir);
-  if (b.bass && b.kind === 'acorde') {
-    noteOn(id, midi, { bass: true, chord: true, gain: 0.22 });
-    noteOn(id + 'c3', midi + 4, { bass: true, chord: true, gain: 0.18 });
-    noteOn(id + 'c5', midi + 7, { bass: true, chord: true, gain: 0.18 });
-  } else noteOn(id, midi, { bass: !!b.bass });
+  if (!on) { noteOff(id); return; }
+  if (b.bass) bassOn(id, b.kind, b[dir], { gain: b.kind === 'acorde' ? 0.45 : 0.5 });
+  else noteOn(id, midiOf(b, dir));
 }
 
 export const ctrl = {
