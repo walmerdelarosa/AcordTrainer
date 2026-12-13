@@ -3,8 +3,14 @@
 Aquí va el sonido real del instrumento, una muestra por botón y dirección del fuelle.
 
 1. En la app, abre **Botonera → Grabar mi acordeón** y graba los 86 sonidos (31 pitos y 12 bajos, cerrando y abriendo).
-2. Descarga el paquete (`muestras-cinco-letras.zip`) y descomprímelo dentro de `samples/cinco-letras/`, reemplazando `manifest.json`.
-3. Sube los cambios. Desde ese momento la app publicada suena con el acordeón grabado en cualquier dispositivo.
+2. Descarga el paquete (`muestras-cinco-letras.zip`) y púlelo hacia esta carpeta:
+   ```bash
+   python tools/pulir-muestras.py muestras-cinco-letras.zip samples/cinco-letras
+   ```
+   Quita el retumbo grave, reduce el ruido entre armónicos, empareja el volumen del sostenido y rehace el bucle. Las tomas inservibles quedan en `excluded` del manifiesto y la grabadora las muestra como **Para regrabar**. Si la carpeta ya tiene un paquete, lo **combina**: puedes regrabar solo algunas notas.
+3. Sube los cambios. Desde ese momento la app publicada suena con el acordeón grabado en cualquier dispositivo. En el navegador donde grabaste, el paquete publicado tiene prioridad sobre las grabaciones crudas más viejas.
+
+Consejos para grabar con el micrófono del portátil: ponlo sobre una mesa firme, a un metro del fuelle (no sobre las piernas ni pegado al instrumento); presión de fuelle moderada y constante; usa el botón de aire entre notas para no quedarte sin fuelle.
 
 Cada WAV es mono, 16 bits, 32 kHz, con ataque y un tramo de sostenido en bucle (`loopStart`/`loopEnd` en segundos, en `manifest.json`). El manifiesto también guarda la altura medida de cada botón, que sirve para corregir el mapa de octavas de `js/instrument.js`.
 
