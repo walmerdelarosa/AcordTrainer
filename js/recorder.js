@@ -7,7 +7,7 @@
 import { buttons, bassButtons, getTuning, bassNumber } from './instrument.js';
 import { createKeyboard } from './keyboard.js';
 import { audioCtx } from './audio.js';
-import { sampler, loadedSamples } from './sampler.js';
+import { sampler, loadedSamples, PACK_URL } from './sampler.js';
 import { processTake, midiName, pcName } from './sampleproc.js';
 import { putSample, listSamples, clearSamples } from './samplestore.js';
 import { wavEncode, zipStore } from './zip.js';
@@ -78,9 +78,10 @@ export function mountRecorder(main, state) {
       <div class="kb-wrap rec-kb"></div>
     </div>
     <div class="card">
+      <div class="rec-redo" hidden></div>
       <h3>Progreso <span class="rec-count muted"></span></h3>
       <div class="rec-grid"></div>
-      <p class="legend small"><span class="dot ok"></span> guardada <span class="dot oct"></span> otra octava o aviso <span class="dot bad"></span> nota distinta (guardada a propósito)</p>
+      <p class="legend small"><span class="dot ok"></span> guardada o en el paquete publicado <span class="dot oct"></span> otra octava o aviso <span class="dot bad"></span> regrabar o nota distinta</p>
     </div>
     <div class="card">
       <h3>Paquete de muestras</h3>
@@ -113,9 +114,12 @@ export function mountRecorder(main, state) {
     q('.rec-group').textContent = `${it.group} · ${cur + 1} de ${plan.length}`;
     q('.rec-label').innerHTML = `${esc(it.label)} · <span class="${it.dir}-t">${DIR_ES[it.dir]}</span>`;
     q('.rec-expect').innerHTML = `Según el mapa de la app debe sonar <b>${esc(it.expect)}</b>.`;
-    q('.rec-play').disabled = !r; q('.rec-hold').disabled = !r;
     q('.rec-actions').hidden = true;
-    q('.rec-msg').textContent = r ? describe(it, r) : 'Listo para grabar.';
+    const st = status(it.id);
+    q('.rec-msg').textContent = st === 'local' ? describe(it, r)
+      : st === 'pack' ? 'Ya está en el paquete publicado (pulida). Si la regrabas, tu toma nueva la reemplaza en este navegador.'
+      : st === 'redo' ? `Hay que regrabarla: ${pack.excluded.get(it.id)}.` : 'Listo para grabar.';
+    q('.rec-play').disabled = q('.rec-hold').disabled = st !== 'local';
     kb.mark([{ btnId: it.btnId, dir: it.dir, label: '●', active: true }]);
     root.querySelectorAll('.rec-grid button').forEach((b) => b.classList.toggle('cur', b.dataset.id === it.id));
   }
@@ -127,16 +131,36 @@ export function mountRecorder(main, state) {
     return `Guardada aunque sonó ${m.name} y se esperaba ${it.expect}.`;
   }
 
+  // Paquete publicado (samples/cinco-letras): ya pulido; las tomas locales más viejas no cuentan
+  const pack = { ids: new Set(), excluded: new Map(), created: null };
+  const localIsCurrent = (r) => r && !(pack.created && (pack.ids.has(r.id) || pack.excluded.has(r.id)) && !(new Date(r.date) > pack.created));
+  /** 'local' | 'pack' | 'redo' | null */
+  function status(id) {
+    const r = recs.get(id);
+    if (localIsCurrent(r)) return 'local';
+    if (pack.ids.has(id)) return 'pack';
+    if (pack.excluded.has(id)) return 'redo';
+    return r ? 'local' : null;
+  }
+
   function renderGrid() {
     const groups = [...new Set(plan.map((p) => p.group))];
     q('.rec-grid').innerHTML = groups.map((g) => `<div class="rec-row"><b class="small">${g}</b><div>${plan.map((p, i) => p.group !== g ? '' : (() => {
-      const r = recs.get(p.id), cls = !r ? '' : r.verdict === 'ok' && !r.warnings?.length ? 'ok' : r.verdict === 'distinta' ? 'bad' : 'oct';
+      const st = status(p.id), r = recs.get(p.id);
+      const cls = st === 'pack' ? 'ok' : st === 'redo' ? 'bad' : !st ? '' : r.verdict === 'ok' && !r.warnings?.length ? 'ok' : r.verdict === 'distinta' ? 'bad' : 'oct';
+      const extra = st === 'pack' ? ' · en el paquete publicado' : st === 'redo' ? ` · regrabar: ${pack.excluded.get(p.id)}` : '';
       const short = p.kind === 'melodia' ? p.btnId.replace('afuera-', 'af').replace('medio-', 'me').replace('adentro-', 'ad') : `b${p.label.match(/botón (\d+)/)[1]}`;
-      return `<button class="rec-cell ${cls}" data-i="${i}" data-id="${p.id}" title="${esc(p.label)} · ${DIR_ES[p.dir]}">${short}</button>`;
+      return `<button class="rec-cell ${cls}" data-i="${i}" data-id="${p.id}" title="${esc(p.label)} · ${DIR_ES[p.dir]}${esc(extra)}">${short}</button>`;
     })()).join('')}</div></div>`).join('');
     root.querySelectorAll('.rec-cell').forEach((b) => b.onclick = () => select(+b.dataset.i));
-    const n = plan.filter((p) => recs.has(p.id)).length;
+    const n = plan.filter((p) => ['local', 'pack'].includes(status(p.id))).length;
     q('.rec-count').textContent = `${n} de ${plan.length}`;
+    const redo = plan.map((p, i) => [p, i]).filter(([p]) => status(p.id) === 'redo');
+    const box = q('.rec-redo');
+    box.hidden = !redo.length;
+    box.innerHTML = redo.length ? `<p><b>Para regrabar (${redo.length}):</b> ${redo.map(([p, i]) => `<button class="btn ghost xs rec-go-to" data-i="${i}">${esc(p.label.replace(/ \(auxiliar\)/, ''))} · ${DIR_ES[p.dir]}</button>`).join(' ')}</p>
+      <p class="small muted">Se descartaron al pulir el paquete: ${esc([...new Set(redo.map(([p]) => pack.excluded.get(p.id)))].join('; '))}. Mientras tanto suenan con la grabación más cercana.</p>` : '';
+    box.querySelectorAll('.rec-go-to').forEach((b) => b.onclick = () => select(+b.dataset.i));
     renderReport();
     root.querySelectorAll('.rec-grid button').forEach((b) => b.classList.toggle('cur', b.dataset.id === plan[cur].id));
   }
@@ -274,7 +298,20 @@ export function mountRecorder(main, state) {
     sampler.load(audioCtx(), { force: true });
   };
 
-  listSamples().then((all) => { for (const r of all) recs.set(r.id, r); renderGrid(); select(plan.findIndex((p) => !recs.has(p.id)) === -1 ? 0 : plan.findIndex((p) => !recs.has(p.id))); });
+  Promise.all([
+    listSamples(),
+    fetch(PACK_URL, { cache: 'no-cache' }).then((res) => (res.ok ? res.json() : null)).catch(() => null),
+  ]).then(([all, man]) => {
+    for (const r of all) recs.set(r.id, r);
+    if (man) {
+      pack.created = man.created ? new Date(man.created) : null;
+      (man.samples || []).forEach((m) => pack.ids.add(m.id));
+      (man.excluded || []).forEach((e) => pack.excluded.set(e.id, e.motivo));
+    }
+    renderGrid();
+    const firstRedo = plan.findIndex((p) => status(p.id) === 'redo'), firstMissing = plan.findIndex((p) => !status(p.id));
+    select(firstRedo >= 0 ? firstRedo : firstMissing >= 0 ? firstMissing : 0);
+  });
   renderGrid(); select(0);
 
   state.cleanup.push(() => {
