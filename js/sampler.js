@@ -83,7 +83,12 @@ export const sampler = {
   },
 };
 
+let packInfo = { created: null, excluded: [] };
+/** Datos del paquete publicado: fecha y botones marcados para regrabar. */
+export const packStatus = () => packInfo;
+
 async function loadAll(ctx) {
+  let packDate = null;
   const next = { melodia: [], bajo: [], acorde: [] };
   const byId = new Map();
   // 1. Paquete publicado
@@ -91,6 +96,8 @@ async function loadAll(ctx) {
     const res = await fetch(PACK_URL, { cache: 'no-cache' });
     if (res.ok) {
       const man = await res.json();
+      packInfo = { created: man.created, excluded: man.excluded || [] };
+      packDate = man.created ? new Date(man.created) : null;
       const base = PACK_URL.replace(/[^/]+$/, '');
       await Promise.all(man.samples.map(async (m) => {
         try {
@@ -102,9 +109,10 @@ async function loadAll(ctx) {
       }));
     }
   } catch { /* sin paquete */ }
-  // 2. Grabaciones locales
+  // 2. Grabaciones locales (solo si son más nuevas que el paquete: el paquete publicado viene pulido)
   for (const r of await listSamples()) {
     if (!r.pcm || !r.pcm.length) continue;
+    if (packDate && byId.has(r.id) && !(new Date(r.date) > packDate)) continue;
     const buffer = ctx.createBuffer(1, r.pcm.length, r.sr);
     buffer.copyToChannel(r.pcm instanceof Float32Array ? r.pcm : new Float32Array(r.pcm), 0);
     byId.set(r.id, { ...r, pcm: undefined, buffer, origin: 'local' });
