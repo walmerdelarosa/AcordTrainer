@@ -13,16 +13,14 @@ const el = (tag, attrs = {}, parent, text) => {
   return e;
 };
 
-const R = 21;
+const RBASE = 21;
 
-function geometryVertical(btns, showBass, mirror, rowsFlip) {
-  const COL_X = rowsFlip ? { afuera: 154, medio: 100, adentro: 46 } : { afuera: 46, medio: 100, adentro: 154 };
-  const START_Y = { afuera: 62, medio: 36, adentro: 62 };
+// Vista del instrumento: siempre como se ve el acordeón (botón 1 arriba, afuera a la izquierda).
+// Si el teclado del PC está girado, solo cambian las letras de cada botón (pckeys.js).
+function geometryVertical(btns, showBass) {
+  const COL_X = { afuera: 46, medio: 100, adentro: 154 }, START_Y = { afuera: 62, medio: 36, adentro: 62 };
   const pos = {};
-  for (const b of btns) {
-    const y = START_Y[b.row] + (b.index - 1) * 52;
-    pos[b.id] = { x: COL_X[b.row], y: mirror ? 618 - y : y }; // mirror: el botón 1 abajo
-  }
+  for (const b of btns) pos[b.id] = { x: COL_X[b.row], y: START_Y[b.row] + (b.index - 1) * 52 };
   const bass = {};
   if (showBass) for (const b of bassButtons({ offset: 0 })) bass[b.id] = { x: 240 + b.col * 52, y: 125 + b.row * 56 };
   return { pos, bass, w: showBass ? 340 : 200, h: 618, body: { x: 14, y: 8, w: 172, h: 600 }, bassBody: showBass ? { x: 206, y: 90, w: 120, h: 360 } : null };
@@ -34,15 +32,15 @@ function geometryBassOnly() {
   return { pos: {}, bass, w: 122, h: 340, body: null, bassBody: { x: 6, y: 10, w: 110, h: 322 } };
 }
 
+// Vista de teclado de PC: el dibujo sigue la posición de las teclas, así que se voltea con
+// las opciones de teclado girado (mirror: el botón 1 a la derecha; rowsFlip: adentro arriba).
 function geometryHorizontal(btns, showBass, mirror, rowsFlip) {
   const step = 52, x0 = 60, off = { afuera: 0, medio: -step / 2, adentro: 0 };
   const rowY = rowsFlip ? { afuera: 202, medio: 150, adentro: 98 } : { afuera: 98, medio: 150, adentro: 202 };
   const pos = {};
-  const maxX = x0 + 10 * step;
   for (const b of btns) {
-    let x = x0 + off[b.row] + (b.index - 1) * step;
-    if (mirror) x = maxX - (x - x0) + x0 - step;
-    pos[b.id] = { x: x + 26, y: rowY[b.row] };
+    const x = x0 + off[b.row] + (b.index - 1) * step + 26; // medio: 60–580, afuera/adentro: 86–554
+    pos[b.id] = { x: mirror ? 640 - x : x, y: rowY[b.row] };
   }
   const bass = {};
   if (showBass) bassButtons({ offset: 0 }).forEach((b) => {
@@ -63,6 +61,7 @@ export function createKeyboard(container, opts = {}) {
     mirror: !!opts.mirror,
     rowsFlip: !!opts.rowsFlip,
     focus: !!opts.focus,             // atenúa los botones sin marca (práctica)
+    big: !!opts.big,                 // botones más grandes (práctica)
     hints: opts.hints || null,      // { btnId: 'Q', ... }
     marks: new Map(),
     pressed: new Set(),
@@ -81,20 +80,20 @@ export function createKeyboard(container, opts = {}) {
     const bassOnly = state.part === 'bass';
     const showBass = state.part === 'treble' ? false : state.showBass;
     const geo = bassOnly ? geometryBassOnly()
-      : state.orientation === 'horizontal' ? geometryHorizontal(btns, showBass, state.mirror, state.rowsFlip) : geometryVertical(btns, showBass, state.mirror, state.rowsFlip);
+      : state.orientation === 'horizontal' ? geometryHorizontal(btns, showBass, state.mirror, state.rowsFlip) : geometryVertical(btns, showBass);
     svg.classList.toggle('focus', state.focus && state.marks.size > 0);
     svg.setAttribute('viewBox', `0 0 ${geo.w} ${geo.h}`);
     container.classList.toggle('horizontal', state.orientation === 'horizontal');
     if (geo.body) el('rect', { x: geo.body.x, y: geo.body.y, width: geo.body.w, height: geo.body.h, rx: 16, class: 'kb-body' }, svg);
     if (geo.bassBody) el('rect', { x: geo.bassBody.x, y: geo.bassBody.y, width: geo.bassBody.w, height: geo.bassBody.h, rx: state.orientation === 'horizontal' ? 12 : 40, class: 'kb-body bass' }, svg);
     if (bassOnly) { /* sin rótulos */ } else if (state.orientation === 'vertical') {
-      (state.rowsFlip ? [['Adentro', 46], ['Medio', 100], ['Afuera', 154]] : [['Afuera', 46], ['Medio', 100], ['Adentro', 154]])
-        .forEach(([l, x]) => el('text', { x, y: state.mirror ? 6 : 614, class: 'kb-rowlabel', 'text-anchor': 'middle', 'dominant-baseline': state.mirror ? 'hanging' : 'auto' }, svg, l));
+      [['Afuera', 46], ['Medio', 100], ['Adentro', 154]].forEach(([l, x]) => el('text', { x, y: 614, class: 'kb-rowlabel', 'text-anchor': 'middle' }, svg, l));
       if (showBass) el('text', { x: 266, y: 80, class: 'kb-rowlabel', 'text-anchor': 'middle' }, svg, 'Bajos');
     } else {
-      Object.entries(geo.rowY).forEach(([l, y]) => el('text', { x: state.mirror ? 620 : 20, y: y + 4, class: 'kb-rowlabel', 'text-anchor': 'middle' }, svg, l.slice(0, 2)));
+      Object.entries(geo.rowY).forEach(([l, y]) => el('text', { x: state.mirror ? 624 : 16, y: y + 4, class: 'kb-rowlabel', 'text-anchor': 'middle' }, svg, l.slice(0, 2)));
     }
 
+    const R = state.big ? 24 : RBASE;
     for (const b of bassOnly ? [] : btns) {
       const { x: cx, y: cy } = geo.pos[b.id];
       const g = el('g', { class: 'kb-btn' + (b.aux ? ' aux' : '') + (state.pressed.has(b.id) ? ' pressed' : ''), 'data-id': b.id, tabindex: 0, role: 'button', 'aria-label': `${b.row} ${b.index}` }, svg);

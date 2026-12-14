@@ -76,7 +76,7 @@ Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra
 - Periodo de gracia del fuelle (0–400 ms, 150 por defecto): al mover el fuelle con un botón presionado, la nota nueva espera la gracia; si el botón se suelta antes, no suena ni cuenta. Se aplica en todo el instrumento (`controller.js`).
 - Vista automática: la botonera muestra la cara (cerrando/abriendo) de la nota que sigue y avisa cuándo mover el fuelle.
 - Botonera: invertir botones (el 1 al otro extremo) e invertir hileras (adentro ↔ afuera), en las dos orientaciones; el teclado del PC sigue la inversión.
-- Calentamientos del *Curso de acordeón básico* de Diego Romero: ejercicios 1 (traslados verticales), 2 (traslados entre hileras), 3/9 (escala con repeticiones) y 7 (agilidad), con el dedo de cada nota (`js/warmups.js`). Faltan por pasar los ejercicios 4, 5, 6, 8 y 10 (intervalos y posiciones) con su digitación.
+- Calentamientos del curso básico: ejercicios 1 (traslados verticales), 2 (traslados entre hileras), 3/9 (escala con repeticiones) y 7 (agilidad), con el dedo de cada nota (`js/warmups.js`). Faltan por pasar los ejercicios 4, 5, 6, 8 y 10 (intervalos y posiciones) con su digitación.
 
 ## Pendiente de validar con un acordeonero
 
