@@ -2,8 +2,8 @@
  "version": 1,
  "tuning": "cinco-letras",
  "sampleRate": 32000,
- "created": "2026-12-13T23:31:30Z",
- "recorded": "2026-12-13T23:16:46.035Z",
+ "created": "2026-12-14T00:16:34Z",
+ "recorded": "2026-12-14T00:14:00.568Z",
  "note": "Muestras de un acordeón diatónico real, una por botón y dirección del fuelle. loopStart/loopEnd en segundos.",
  "processing": "tools/pulir-muestras.py: paso alto, reducción de ruido entre armónicos, sostenido aplanado, bucle con fundido de 80 ms, nivel común.",
  "samples": [
@@ -344,6 +344,22 @@
    "verdict": "ok"
   },
   {
+   "id": "adentro-1-push",
+   "kind": "melodia",
+   "btnId": "adentro-1",
+   "dir": "push",
+   "midi": 78,
+   "file": "adentro-1-push.wav",
+   "loopStart": 0.22266,
+   "loopEnd": 1.02281,
+   "measured": {
+    "midi": 78,
+    "cents": -3,
+    "name": "Fa♯5"
+   },
+   "verdict": "ok"
+  },
+  {
    "id": "adentro-2-push",
    "kind": "melodia",
    "btnId": "adentro-2",
@@ -456,6 +472,22 @@
    "verdict": "ok"
   },
   {
+   "id": "adentro-9-push",
+   "kind": "melodia",
+   "btnId": "adentro-9",
+   "dir": "push",
+   "midi": 92,
+   "file": "adentro-9-push.wav",
+   "loopStart": 0.21238,
+   "loopEnd": 0.85016,
+   "measured": {
+    "midi": 92,
+    "cents": 12,
+    "name": "La♭6"
+   },
+   "verdict": "ok"
+  },
+  {
    "id": "adentro-10-push",
    "kind": "melodia",
    "btnId": "adentro-10",
@@ -468,6 +500,54 @@
     "midi": 96,
     "cents": -3,
     "name": "Do7"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-1-pull",
+   "kind": "melodia",
+   "btnId": "afuera-1",
+   "dir": "pull",
+   "midi": 66,
+   "file": "afuera-1-pull.wav",
+   "loopStart": 0.21519,
+   "loopEnd": 1.00391,
+   "measured": {
+    "midi": 66,
+    "cents": 10,
+    "name": "Fa♯4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-2-pull",
+   "kind": "melodia",
+   "btnId": "afuera-2",
+   "dir": "pull",
+   "midi": 60,
+   "file": "afuera-2-pull.wav",
+   "loopStart": 0.21163,
+   "loopEnd": 0.57031,
+   "measured": {
+    "midi": 60,
+    "cents": -1,
+    "name": "Do4"
+   },
+   "verdict": "ok"
+  },
+  {
+   "id": "afuera-3-pull",
+   "kind": "melodia",
+   "btnId": "afuera-3",
+   "dir": "pull",
+   "midi": 63,
+   "file": "afuera-3-pull.wav",
+   "loopStart": 0.21009,
+   "loopEnd": 0.67406,
+   "measured": {
+    "midi": 63,
+    "cents": 2,
+    "name": "Mi♭4"
    },
    "verdict": "ok"
   },
@@ -1317,26 +1397,5 @@
    "verdict": "ok"
   }
  ],
- "excluded": [
-  {
-   "id": "adentro-1-push",
-   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
-  },
-  {
-   "id": "adentro-9-push",
-   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
-  },
-  {
-   "id": "afuera-1-pull",
-   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
-  },
-  {
-   "id": "afuera-2-pull",
-   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
-  },
-  {
-   "id": "afuera-3-pull",
-   "motivo": "la nota casi no se oye bajo el ruido grave (aire del fuelle, golpes o vibración del portátil)"
-  }
- ]
+ "excluded": []
 }
