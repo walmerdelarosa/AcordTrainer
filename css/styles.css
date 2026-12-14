@@ -149,7 +149,8 @@ input[type=number] { width: 4.6em; }
 .form label.check { flex-direction: row; }
 
 /* ---------- Botonera ---------- */
-.kb-wrap { display: flex; justify-content: center; overflow-x: auto; }
+.kb-wrap { display: flex; justify-content: flex-start; overflow-x: auto; max-width: 100%; }
+.kb-wrap > .kb { margin-inline: auto; flex: none; } /* centrado que no recorta: si no cabe, se desplaza */
 .kb { width: 100%; max-width: 270px; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 .kb-wrap.horizontal .kb { max-width: 760px; min-width: 560px; }
 .kb-body { fill: var(--negro); }
@@ -362,7 +363,7 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 .goal { display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; margin: .3rem 0 .6rem; }
 .goal-bar { flex: 1 1 160px; height: 10px; border-radius: 5px; background: #e8dcc0; overflow: hidden; }
 .goal-bar i { display: block; height: 100%; width: 0; background: var(--verde); transition: width .3s; }
-.goal-done { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 40; }
+.goal-done { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--top-h) + 10px); z-index: 40; }
 .gd-card { background: var(--negro); color: var(--crema); border: 3px solid var(--amarillo); border-radius: 10px; padding: .7rem 1rem; display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; box-shadow: 4px 4px 0 var(--tierra); max-width: min(92vw, 620px); }
 .gd-card b { color: var(--amarillo); font-family: var(--display); font-weight: 400; font-size: 1.2rem; }
 .settings-grid { display: grid; gap: .45rem; margin-top: .5rem; }
@@ -385,28 +386,62 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 .kb-halo { fill: none; stroke: var(--amarillo); stroke-width: 4; opacity: .9; animation: halo 1.1s ease-in-out infinite; pointer-events: none; }
 @keyframes halo { 50% { opacity: .35; } }
 .kb.focus .kb-btn:not(.has-mark):not(.pressed) { opacity: .5; }
-.surface.big .kb-lbl { font-size: 14px; }
-.surface.big .kb-lbl.small { font-size: 11.5px; }
-.surface.big .kb-sub { font-size: 9px; }
-.surface.big .kb-hint { font-size: 10.5px; }
+.surface.big .kb-lbl { font-size: 16px; }
+.surface.big .kb-lbl.small { font-size: 12.5px; }
+.surface.big .kb-sub { font-size: 9.5px; }
+.surface.big .kb-hint { font-size: 11px; }
 .surface.big .kb-circle.marked { stroke-width: 4.5; }
 .surface.big .kb-circle.marked.active { stroke-width: 6; }
-.surface.big .kb-btn.has-mark .kb-lbl { font-size: 17px; font-weight: 900; }
+.surface.big .kb-btn.has-mark .kb-lbl { font-size: 19px; font-weight: 900; }
 
-/* Escritorio: la práctica a la izquierda y la botonera grande a la derecha */
-@media (min-width: 1100px) {
-  body.page-practice .rail { display: none !important; }
+/* Franja con la nota que toca, junto a la botonera (se ve siempre con los botones) */
+.kb-target { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding: .35rem .6rem; margin-bottom: .4rem; background: var(--negro); color: var(--crema); border-radius: 10px; font-weight: 700; }
+.kt-note { font-family: var(--display); font-weight: 400; font-size: 1.6rem; line-height: 1.1; color: #fff; }
+.kt-finger { background: var(--amarillo); color: var(--negro); border-radius: 6px; padding: .05rem .45rem; }
+.kt-dir.push { color: #ff9a9a; } .kt-dir.pull { color: #8fe0b0; }
+.kt-need { border-radius: 6px; padding: .05rem .45rem; color: #fff; animation: pulse 1s ease-in-out infinite; }
+.kt-need.push { background: var(--push); } .kt-need.pull { background: var(--pull); }
+.kt-streak { margin-left: auto; color: #cbbd9f; font-weight: 600; font-size: .9rem; }
+.practice:not(.running) .kb-target { opacity: .7; }
+
+/* Botonera de la página Botonera: más grande en vertical */
+.surface .kb-wrap:not(.horizontal) .kb { max-width: 400px; }
+
+/* Pantallas bajas (zoom alto, laptops de 720p): el encabezado no se queda fijo */
+:root { --stick-top: var(--top-h); }
+@media (max-height: 820px) {
+  .top { position: static; }
+  :root { --stick-top: 0px; }
+}
+
+/* Dos columnas: la práctica a la izquierda y la botonera grande a la derecha.
+   En escritorio y en cualquier pantalla horizontal de 760 px o más. */
+@media (min-width: 1100px), (min-width: 760px) and (orientation: landscape) {
+  body.page-practice .rail, body.page-practice .rail-fab, body.page-practice .rail-sheet { display: none !important; }
   body.page-practice main, body.page-practice .foot { margin-left: 0 !important; margin-right: 0 !important; max-width: none; }
-  body.page-practice main { padding-left: 1.4rem; padding-right: 1.4rem; }
-  .practice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 46%); gap: 1.4rem; align-items: start; }
+  body.page-practice main { padding-left: 1rem; padding-right: 1rem; }
+  .practice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 50%); gap: 1rem; align-items: start; }
   .practice > .goal-done { grid-column: 1 / -1; }
-  .pr-kb { position: sticky; top: calc(var(--top-h) + .6rem); }
-  .pr-kb .kb-wrap { overflow: visible; }
-  .pr-kb .kb-wrap:not(.horizontal) .kb { height: calc(100vh - var(--top-h) - 190px); min-height: 420px; width: auto; max-width: 100%; }
-  .pr-kb .kb-wrap.horizontal .kb { min-width: 0; max-width: 100%; width: 100%; }
+  .pr-kb { position: sticky; top: calc(var(--stick-top) + .4rem); max-height: calc(100vh - var(--stick-top) - .8rem); overflow: auto; overscroll-behavior: contain; }
+  /* Vertical: tan alta como quepa (franja, controles y fuelle aparte), sin pasar del ancho */
+  /* Tamaño mínimo legible (botones de ~34 px): si no cabe, la columna se desplaza sola */
+  .pr-kb .kb-wrap:not(.horizontal) .kb { height: max(440px, calc(100vh - var(--stick-top) - 205px)); width: auto; max-width: none; }
+  .pr-kb .kb-wrap.horizontal .kb { min-width: 460px; max-width: none; width: 100%; height: auto; }
+  .pr-kb .kb-target { position: sticky; top: 0; z-index: 3; }
+  .pr-kb .bellows-bar { position: sticky; bottom: 0; z-index: 3; }
   .pr-kb .kb-help { display: none; }
+  .pr-kb .surface-ctrls { margin-bottom: .2rem; }
+  .pr-kb .bellows-bar { margin-top: .4rem; padding-top: .35rem; padding-bottom: .35rem; }
   .practice .practice-score { max-height: 38vh; }
 }
-@media (prefers-reduced-motion: reduce) { .need-bellows, .bellows-bar.need, .kb-halo { animation: none; } }
+@media (min-width: 1500px) { .practice { grid-template-columns: minmax(0, 1fr) minmax(340px, 44%); } }
+/* Muy bajas: la orientación se cambia en Ajustes y la botonera usa esa altura */
+@media (max-height: 600px) and (min-width: 760px) and (orientation: landscape) {
+  .pr-kb .surface-ctrls { display: none; }
+  .pr-kb .kb-target { margin-bottom: .2rem; padding: .2rem .5rem; }
+  .pr-kb .kb-wrap:not(.horizontal) .kb { height: max(440px, calc(100vh - 120px)); }
+}
+@media (prefers-reduced-motion: reduce) { .need-bellows, .bellows-bar.need, .kb-halo, .kt-need { animation: none; } }
 .practice select { max-width: 100%; }
 .practice .page-head label { display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center; max-width: 100%; }
+body.page-practice .rail-fab, body.page-practice .rail-sheet { display: none !important; } /* la práctica ya tiene su botonera */

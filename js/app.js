@@ -25,7 +25,7 @@ export const state = {
   tuning: getTuning(store.get('tuning', 'cinco-letras')),
   done: new Set(store.get('done', [])),
   exercise: null, // ejercicio enviado a "Practicar"
-  warmup: null,   // calentamiento del libro elegido en "Practicar" (id de warmups.js)
+  warmup: null,   // calentamiento elegido en "Practicar" (id de warmups.js)
   warmupReps: 1,
   song: null,     // canción abierta (análisis o biblioteca)
   cleanup: [],
