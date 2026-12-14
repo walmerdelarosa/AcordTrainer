@@ -104,6 +104,7 @@ export function mountPractice(main, state, F) {
           <label>Gracia al mover el fuelle <input type="range" name="grace" min="0" max="400" step="25"> <output class="grace-v"></output></label>
           <label class="check"><input type="checkbox" name="autoview"> La botonera muestra la dirección de la próxima nota</label>
           <label>Vista de la botonera <select name="orient"><option value="vertical">Como el acordeón</option><option value="horizontal">Como teclado de PC</option></select></label>
+          <label>Teclado del PC <select name="rot"><option value="normal">Derecho, como siempre</option><option value="right">Girado 90° a la derecha (Q arriba)</option><option value="left">Girado 90° a la izquierda (P arriba)</option><option value="custom">Personalizado</option></select></label>
           <p class="muted small">La gracia es el tiempo que espera la app después de mover el fuelle antes de tomar la nota del botón que sigue presionado. Si sueltas el botón dentro de ese tiempo, no suena ni cuenta como error (en el acordeón real tampoco sonaría).</p>
           <label class="mic-only">Detector <select name="algo"><option value="salience">Espectral (tolera los bajos)</option><option value="yin">YIN (solo melodía)</option></select></label>
           <label class="mic-only">Sensibilidad <input type="range" name="rms" min="0.002" max="0.05" step="0.001" value="0.01"></label>
@@ -239,6 +240,13 @@ export function mountPractice(main, state, F) {
         // si el botón se acerca al borde, se centra (así también se ve el que sigue)
         if (box.scrollHeight > box.clientHeight + 2 && (r.top < top + 40 || r.bottom > bottom - 40)) box.scrollTop += cy - (top + bottom) / 2;
         if (box.scrollWidth > box.clientWidth + 2 && (r.left < left + 40 || r.right > right - 40)) box.scrollLeft += cx - (left + right) / 2;
+      }
+      // Una columna (celular): si estás mirando la botonera y el botón quedó fuera, baja la página hasta él
+      if (getComputedStyle(aside).position !== 'sticky') {
+        const ab = aside.getBoundingClientRect(), r = halo.getBoundingClientRect();
+        const strip = aside.querySelector('.kb-target').offsetHeight, bar = aside.querySelector('.bellows-bar')?.offsetHeight || 0;
+        const looking = ab.top < innerHeight * 0.6 && ab.bottom > innerHeight * 0.4;
+        if (looking && (r.top < strip + 20 || r.bottom > innerHeight - bar - 20)) scrollBy({ top: (r.top + r.bottom) / 2 - (strip + innerHeight - bar) / 2 });
       }
     });
   }
@@ -535,11 +543,16 @@ export function mountPractice(main, state, F) {
     q('.grace-v').textContent = prefs.grace ? `${prefs.grace} ms` : 'sin gracia';
     q('[name=autoview]').checked = autoView;
     q('[name=orient]').value = prefs.orientation;
+    q('[name=rot]').value = prefs.rowsFlip ? 'custom' : prefs.mirror ? 'left' : prefs.orientation === 'vertical' ? 'right' : 'normal';
     showNeed();
   };
   q('[name=bellows]').onchange = (e) => ctrl.setPrefs({ bellowsMode: e.target.value });
   q('[name=grace]').oninput = (e) => ctrl.setPrefs({ grace: +e.target.value });
   q('[name=orient]').onchange = (e) => ctrl.setPrefs({ orientation: e.target.value });
+  q('[name=rot]').onchange = (e) => {
+    const v = e.target.value;
+    if (v !== 'custom') ctrl.setPrefs({ mirror: v === 'left', rowsFlip: false, orientation: v === 'normal' ? 'horizontal' : 'vertical' });
+  };
   q('[name=autoview]').onchange = (e) => { autoView = e.target.checked; store.set('practice.autoview', autoView); show(); };
   const offPrefs = ctrl.onPrefs(syncSettings);
   syncSettings();
