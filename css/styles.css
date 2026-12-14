@@ -182,8 +182,15 @@ input[type=number] { width: 4.6em; }
 
 .surface { margin: 1rem 0; }
 .surface-ctrls { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin-bottom: .6rem; }
-.kb-opts summary { cursor: pointer; font-weight: 600; }
-.kb-opts label { display: flex; gap: .4rem; align-items: center; margin: .35rem 0; }
+.kb-opts { position: relative; }
+.kb-opts summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.kb-opts label { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin: .35rem 0; }
+/* Las opciones se abren encima, sin empujar la botonera */
+.kb-opts[open] > .kb-opts-panel { position: absolute; z-index: 25; top: 100%; left: 0; width: min(400px, 100%); max-height: min(70vh, 460px); overflow: auto;
+  background: var(--crema); border: 2px solid var(--negro); border-radius: 10px; padding: .5rem .8rem; box-shadow: 4px 4px 0 var(--negro); }
+/* el panel se ancla a la fila de controles (no a la palabra "Opciones") para no salirse */
+.surface-ctrls { position: relative; }
+.surface-ctrls .kb-opts { position: static; }
 .bellows-bar { display: flex; align-items: center; justify-content: center; gap: 1rem; width: min(760px, 100%); margin: .7rem auto 0; padding: .7rem 1rem; border: 2px solid var(--negro); border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 4px 4px 0 var(--negro); touch-action: none; user-select: none; color: #fff; }
 .bellows-bar.push { background: var(--push); }
 .bellows-bar.pull { background: var(--pull); }
@@ -445,3 +452,6 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 .practice select { max-width: 100%; }
 .practice .page-head label { display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center; max-width: 100%; }
 body.page-practice .rail-fab, body.page-practice .rail-sheet { display: none !important; } /* la práctica ya tiene su botonera */
+
+/* Una columna (celular, tablet vertical): la nota fija arriba y el fuelle fijo abajo mientras se ve la botonera */
+.pr-kb .kb-target { position: sticky; top: 0; z-index: 4; }
