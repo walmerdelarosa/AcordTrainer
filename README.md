@@ -33,6 +33,17 @@ No hace falta subir nada a un servidor. En la pestaña **Video**, el botón *Ele
 - Los enlaces de YouTube no se pueden analizar desde el navegador (la plataforma no da acceso al audio). Usa videos propios o descargados.
 - Mejores resultados: acordeón al frente, poco eco y fragmentos cortos (30 s – 2 min).
 
+### Verificar contra el video
+
+Después de analizar, el video queda junto a un **espectrograma** (lo que suena, nota por nota) con las notas extraídas encima, y ambos se mueven con el video. Se puede:
+
+- escuchar *solo el video*, *video + extracción* (la melodía extraída suena encima, con su volumen y opcionalmente los bajos) o *solo la extracción*;
+- tocar una nota para editarla (el video salta a ella) o el fondo para saltar a ese momento; la rueda del ratón mueve el tiempo;
+- ver en gris las notas que la limpieza descartó;
+- fijarlo arriba mientras se baja por la partitura.
+
+Una canción corregida así y descargada en CSV sirve como validación real para el entrenamiento (`ml/datos/reales/`, ver `ml/README.md`).
+
 ### Limpieza y relleno de la melodía
 
 Con los detectores clásicos (no con la red neuronal, que ya se entrena para ignorar el canto) la melodía pasa por `js/pitch/refine.js`:
