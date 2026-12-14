@@ -87,6 +87,7 @@ js/
   zip.js           WAV y ZIP para exportar el paquete
   practice.js      práctica con micrófono
   video.js         análisis de videos
+  verify.js        verificación contra el video (espectrograma, notas y audio sincronizados)
   surface.js       botonera + teclado del PC + fuelle
   pckeys.js        mapa QWERTY (latinoamericano, España, EE. UU.)
   rhythm.js        tempo, compás y cuantización
