@@ -5,6 +5,7 @@ Uso: python ml/exportar.py ml/runs/<fecha>/mejor.pt [--salida models]
 import argparse
 import json
 import os
+import sys
 import time
 
 import numpy as np
@@ -16,6 +17,11 @@ from modelo import AcordNet, Exportable
 
 
 def main():
+    for _s in (sys.stdout, sys.stderr):  # consola de Windows: no caerse por caracteres raros
+        try:
+            _s.reconfigure(errors='replace')
+        except Exception:
+            pass
     ap = argparse.ArgumentParser()
     ap.add_argument('checkpoint')
     ap.add_argument('--salida', default='models')
