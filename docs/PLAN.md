@@ -70,6 +70,14 @@ Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra
 - **Estado:** canalización completa y probada con un paquete sintético en CPU. Falta: grabar el acordeón, separar voces de 20–50 videos, entrenar en la RTX 4050 y medir con 5–10 fragmentos reales corregidos.
 - **Siguiente:** usar las terceras y sextas que ya detecta el modelo (hoy la app se queda con la voz aguda) y predecir el fuelle directamente.
 
+## Práctica (dic. 2026)
+
+- Bucle continuo: al terminar una vuelta empieza la siguiente sin presionar nada; con teclado arranca sola. Racha, vueltas, vueltas limpias seguidas y metas (3/5/10 vueltas limpias o racha de 25/50/100); la mejor racha se guarda por ejercicio.
+- Periodo de gracia del fuelle (0–400 ms, 150 por defecto): al mover el fuelle con un botón presionado, la nota nueva espera la gracia; si el botón se suelta antes, no suena ni cuenta. Se aplica en todo el instrumento (`controller.js`).
+- Vista automática: la botonera muestra la cara (cerrando/abriendo) de la nota que sigue y avisa cuándo mover el fuelle.
+- Botonera: invertir botones (el 1 al otro extremo) e invertir hileras (adentro ↔ afuera), en las dos orientaciones; el teclado del PC sigue la inversión.
+- Calentamientos del *Curso de acordeón básico* de Diego Romero: ejercicios 1 (traslados verticales), 2 (traslados entre hileras), 3/9 (escala con repeticiones) y 7 (agilidad), con el dedo de cada nota (`js/warmups.js`). Faltan por pasar los ejercicios 4, 5, 6, 8 y 10 (intervalos y posiciones) con su digitación.
+
 ## Pendiente de validar con un acordeonero
 
 - [x] Octava real de los botones auxiliares en Cinco Letras, medida con un acordeón real (dic. 2026): el auxiliar de adentro suena Fa♯5 / Mi5 (una octava arriba de lo que decía el mapa; corregido en `BASE`). Los de afuera y del medio coinciden. Falta el registro absoluto de las otras afinaciones.

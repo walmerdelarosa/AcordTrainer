@@ -207,7 +207,7 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
   }
 
   // ----- Acciones -----
-  q('.practice').onclick = () => { player.stop(); state.song = song; state.exercise = null; location.hash = '#/practicar'; };
+  q('.practice').onclick = () => { player.stop(); state.song = song; state.exercise = null; state.warmup = null; location.hash = '#/practicar'; };
   q('.save').onclick = () => {
     const id = saveSong(song);
     if (id) { song.id = id; song.demo = false; q('.save-msg').textContent = '¡Guardada! Está en Mis canciones.'; onSaved && onSaved(id); }

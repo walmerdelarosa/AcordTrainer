@@ -16,11 +16,14 @@ export const prefs = {
   mirror: store.get('kb.mirror', false),
   bellowsMode: store.get('kb.bellows', 'hold'),
   hints: store.get('kb.hints', finePointer()),
+  rowsFlip: store.get('kb.rowsFlip', false),   // adentro donde va afuera y viceversa
+  grace: store.get('kb.grace', 150),           // ms de gracia tras mover el fuelle
 };
-const PREF_KEYS = { orientation: 'kb.orientation', layout: 'kb.layout', mirror: 'kb.mirror', bellowsMode: 'kb.bellows', hints: 'kb.hints' };
+const PREF_KEYS = { orientation: 'kb.orientation', layout: 'kb.layout', mirror: 'kb.mirror', bellowsMode: 'kb.bellows', hints: 'kb.hints', rowsFlip: 'kb.rowsFlip', grace: 'kb.grace' };
 
-let tuning = null, dir = 'push', ids = {}, keys = null;
+let tuning = null, dir = 'push', ids = {}, keys = null, view = null;
 const held = new Map();
+const graceTimers = new Map();
 const keyboards = new Set();
 const noteListeners = new Set(), dirListeners = new Set(), prefListeners = new Set();
 let marks = [];
@@ -53,6 +56,7 @@ export const ctrl = {
     noteListeners.forEach((fn) => fn(e));
   },
   release(id) {
+    clearTimeout(graceTimers.get(id)); graceTimers.delete(id);
     if (!held.has(id)) return;
     held.delete(id);
     sound(id, null, false);
@@ -61,11 +65,24 @@ export const ctrl = {
   setDir(d) {
     if (d === dir) return;
     dir = d;
-    keyboards.forEach((k) => { if (k.mode !== 'both') k.setMode(d); });
+    if (!view) keyboards.forEach((k) => { if (k.mode !== 'both') k.setMode(d); });
     dirListeners.forEach((fn) => fn(d));
-    // Botones sostenidos: al invertir el fuelle cambia la nota (instrumento bisonoro)
-    for (const id of [...held.keys()]) { held.delete(id); sound(id, null, false); this.press(id, 'fuelle'); }
+    // Botones sostenidos: al invertir el fuelle cambia la nota (instrumento bisonoro). La nota
+    // nueva espera el periodo de gracia: si sueltas el botón antes (porque solo querías soltar
+    // el fuelle), no suena ni cuenta, como en el acordeón real.
+    for (const id of [...held.keys()]) {
+      sound(id, null, false);
+      clearTimeout(graceTimers.get(id));
+      const fire = () => { graceTimers.delete(id); if (held.has(id) && dir === d) { held.delete(id); this.press(id, 'fuelle'); } };
+      if (prefs.grace > 0) graceTimers.set(id, setTimeout(fire, prefs.grace)); else fire();
+    }
   },
+  /** Vista forzada de las botoneras ('push' | 'pull' | null = la del fuelle). No cambia el fuelle. */
+  setView(v) {
+    view = v || null;
+    keyboards.forEach((k) => { if (k.mode !== 'both') k.setMode(view || dir); });
+  },
+  get view() { return view; },
   setTuning(t) {
     allNotesOff(); held.clear();
     tuning = t; index();
@@ -75,7 +92,7 @@ export const ctrl = {
   /** Registra una botonera en pantalla para que refleje fuelle, botones presionados y marcas. */
   register(kb, { follow = true } = {}) {
     keyboards.add(kb);
-    if (follow && kb.mode !== 'both') kb.setMode(dir);
+    if (follow && kb.mode !== 'both') kb.setMode(view || dir);
     if (marks.length) kb.mark(marks);
     return () => keyboards.delete(kb);
   },
@@ -99,7 +116,7 @@ export const ctrl = {
       down: (ref) => this.press(ref.id, 'teclado'),
       up: (ref) => this.release(ref.id),
       bellows: (d) => this.setDir(d),
-    }, { mirror: prefs.mirror, bellowsMode: prefs.bellowsMode });
+    }, { mirror: prefs.mirror, rowsFlip: prefs.rowsFlip, bellowsMode: prefs.bellowsMode });
   },
   /** Para la barra o el botón de fuelle en pantalla. */
   bellowsDown() { this.setDir(prefs.bellowsMode === 'toggle' ? (dir === 'push' ? 'pull' : 'push') : 'pull'); },

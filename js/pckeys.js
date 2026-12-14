@@ -29,11 +29,13 @@ export function keyLabel(code, layout = 'latam') {
   return code;
 }
 
-/** Mapa código → botón. mirror invierte el orden (botón 1 a la derecha). */
-export function buildMap({ mirror = false } = {}) {
+/** Mapa código → botón. mirror invierte el orden de los botones (el 1 al otro extremo);
+ * rowsFlip intercambia las hileras de afuera y de adentro (fila Q = adentro, fila Z = afuera). */
+export function buildMap({ mirror = false, rowsFlip = false } = {}) {
   const map = new Map();
+  const keyRow = { afuera: rowsFlip ? 'adentro' : 'afuera', medio: 'medio', adentro: rowsFlip ? 'afuera' : 'adentro' };
   for (const row of ['afuera', 'medio', 'adentro']) {
-    const codes = mirror ? [...CODES[row]].reverse() : CODES[row];
+    const codes = mirror ? [...CODES[keyRow[row]]].reverse() : CODES[keyRow[row]];
     codes.forEach((c, i) => map.set(c, { type: 'treble', id: `${row}-${i + 1}` }));
   }
   CODES.bajos.forEach((c, i) => map.set(c, { type: 'bass', id: `bajo-${Math.floor(i / 6)}-${i % 6}` }));
@@ -41,9 +43,9 @@ export function buildMap({ mirror = false } = {}) {
 }
 
 /** Etiquetas de tecla por id de botón, para pintarlas en el diagrama. */
-export function hintsFor({ mirror = false, layout = 'latam' } = {}) {
+export function hintsFor({ mirror = false, rowsFlip = false, layout = 'latam' } = {}) {
   const out = {};
-  for (const [code, ref] of buildMap({ mirror })) out[ref.id] = keyLabel(code, layout);
+  for (const [code, ref] of buildMap({ mirror, rowsFlip })) out[ref.id] = keyLabel(code, layout);
   return out;
 }
 
@@ -54,8 +56,8 @@ const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e
  * bellowsMode: 'hold' (mantener espacio = abrir) | 'toggle' (cada toque cambia).
  * Devuelve una función para dejar de escuchar.
  */
-export function attachKeys(handlers, { mirror = false, bellowsMode = 'hold' } = {}) {
-  const map = buildMap({ mirror });
+export function attachKeys(handlers, { mirror = false, rowsFlip = false, bellowsMode = 'hold' } = {}) {
+  const map = buildMap({ mirror, rowsFlip });
   let dir = 'push';
   const down = new Set();
   const setDir = (d) => { if (d !== dir) { dir = d; handlers.bellows && handlers.bellows(dir); } };
