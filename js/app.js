@@ -25,6 +25,8 @@ export const state = {
   tuning: getTuning(store.get('tuning', 'cinco-letras')),
   done: new Set(store.get('done', [])),
   exercise: null, // ejercicio enviado a "Practicar"
+  warmup: null,   // calentamiento del libro elegido en "Practicar" (id de warmups.js)
+  warmupReps: 1,
   song: null,     // canción abierta (análisis o biblioteca)
   cleanup: [],
 };
@@ -78,7 +80,7 @@ export function exerciseCard(ex, { compact = false } = {}) {
       onStep: (i) => { kb.mark(marksFor(ex, i)); const p = ex.positions[i]; ctrl.mark(p ? [{ btnId: p.btn.id, dir: p.dir, label: '●', active: true }] : []); },
       onEnd: () => { stop = null; kb.mark(marksFor(ex)); ctrl.mark([]); $('.play', card).innerHTML = `${icon('play')} Escuchar`; } });
   };
-  $('.practice', card).onclick = () => { state.exercise = ex; state.song = null; location.hash = '#/practicar'; };
+  $('.practice', card).onclick = () => { state.exercise = ex; state.song = null; state.warmup = null; location.hash = '#/practicar'; };
   return card;
 }
 

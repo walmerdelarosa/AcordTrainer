@@ -4,9 +4,9 @@ import { createKeyboard } from './keyboard.js';
 import { LAYOUTS } from './pckeys.js';
 import { ctrl, prefs } from './controller.js';
 
-export function createSurface(root, { tuning, onNote, compact = false } = {}) {
+export function createSurface(root, { tuning, onNote, compact = false, big = false } = {}) {
   root.innerHTML = `
-    <div class="surface">
+    <div class="surface${big ? ' big' : ''}">
       <div class="surface-ctrls">
         <div class="seg" role="group" aria-label="Orientación">
           <button data-o="horizontal" class="btn ghost sm">Como teclado de PC</button>
@@ -15,8 +15,10 @@ export function createSurface(root, { tuning, onNote, compact = false } = {}) {
         <details class="kb-opts"><summary>Opciones del teclado</summary>
           <label>Distribución <select name="layout">${Object.entries(LAYOUTS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></label>
           <label class="check"><input type="checkbox" name="hints"> Mostrar teclas</label>
-          <label class="check"><input type="checkbox" name="mirror"> Invertir (botón 1 a la derecha)</label>
-          <label>Fuelle con espacio <select name="bellows"><option value="hold">Mantener = abrir</option><option value="toggle">Cada toque cambia</option></select></label>
+          <label class="check"><input type="checkbox" name="mirror"> Invertir botones (el 1 al otro extremo)</label>
+          <label class="check"><input type="checkbox" name="rowsFlip"> Invertir hileras (adentro ↔ afuera)</label>
+          <label>Fuelle <select name="bellows"><option value="hold">Mantener = abrir</option><option value="toggle">Cada toque cambia</option></select></label>
+          <label>Gracia al mover el fuelle <input type="range" name="grace" min="0" max="400" step="25"> <output class="grace-v"></output></label>
         </details>
       </div>
       <div class="kb-wrap"></div>
@@ -27,7 +29,7 @@ export function createSurface(root, { tuning, onNote, compact = false } = {}) {
     </div>`;
   const q = (s) => root.querySelector(s);
   const kb = createKeyboard(q('.kb-wrap'), {
-    tuning, mode: ctrl.dir, orientation: prefs.orientation, mirror: prefs.mirror, hints: ctrl.hints(),
+    tuning, mode: ctrl.view || ctrl.dir, orientation: prefs.orientation, mirror: prefs.mirror, rowsFlip: prefs.rowsFlip, hints: ctrl.hints(), focus: big,
     onPress: (b, d) => { if (kb.mode === 'both') ctrl.setDir(d); ctrl.press(b.id, 'pantalla'); },
     onRelease: (b) => ctrl.release(b.id),
   });
@@ -51,16 +53,21 @@ export function createSurface(root, { tuning, onNote, compact = false } = {}) {
     q('[name=layout]').value = prefs.layout;
     q('[name=hints]').checked = prefs.hints;
     q('[name=mirror]').checked = prefs.mirror;
+    q('[name=rowsFlip]').checked = prefs.rowsFlip;
     q('[name=bellows]').value = prefs.bellowsMode;
+    q('[name=grace]').value = prefs.grace;
+    q('.grace-v').textContent = prefs.grace ? `${prefs.grace} ms` : 'sin gracia';
     q('.bb-help').textContent = prefs.bellowsMode === 'hold' ? 'mantén para abrir' : 'toca para cambiar';
-    q('.kb-help').innerHTML = `Teclado del PC: fila <b>Q</b> = afuera, fila <b>A</b> = medio, fila <b>Z</b> = adentro, números = bajos. La mano izquierda maneja el fuelle con la <b>barra espaciadora</b>, como en el acordeón. Funciona en cualquier página.`;
-    kb.setOptions({ orientation: prefs.orientation, mirror: prefs.mirror, hints: ctrl.hints() });
+    q('.kb-help').innerHTML = `Teclado del PC: fila <b>Q</b> = ${prefs.rowsFlip ? 'adentro' : 'afuera'}, fila <b>A</b> = medio, fila <b>Z</b> = ${prefs.rowsFlip ? 'afuera' : 'adentro'}, números = bajos. La mano izquierda maneja el fuelle con la <b>barra espaciadora</b>, como en el acordeón. Funciona en cualquier página.`;
+    kb.setOptions({ orientation: prefs.orientation, mirror: prefs.mirror, rowsFlip: prefs.rowsFlip, hints: ctrl.hints() });
   }
   const offPrefs = ctrl.onPrefs(syncUi);
   root.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => ctrl.setPrefs({ orientation: b.dataset.o }));
   q('[name=layout]').onchange = (e) => ctrl.setPrefs({ layout: e.target.value });
   q('[name=hints]').onchange = (e) => ctrl.setPrefs({ hints: e.target.checked });
   q('[name=mirror]').onchange = (e) => ctrl.setPrefs({ mirror: e.target.checked });
+  q('[name=rowsFlip]').onchange = (e) => ctrl.setPrefs({ rowsFlip: e.target.checked });
+  q('[name=grace]').oninput = (e) => ctrl.setPrefs({ grace: +e.target.value });
   q('[name=bellows]').onchange = (e) => ctrl.setPrefs({ bellowsMode: e.target.value });
   if (compact) q('.surface-ctrls').classList.add('compact');
   syncUi();
