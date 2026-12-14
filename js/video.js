@@ -6,33 +6,14 @@ import { analyzeBuffer } from './pitch/tracker.js';
 import { analyzeBass } from './pitch/bass.js';
 import { neuralConfig, analyzeNeural } from './pitch/neural.js';
 import { songFromAnalysis } from './song.js';
+import { foldToInstrument, cleanNotes, refineMelody } from './pitch/refine.js';
 import { mountSongPanel } from './songview.js';
 import { icon } from './icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ANALYSIS_SR = 22050;
 
-/** Lleva cada nota detectada a una altura que exista en el teclado (misma clase, octava más cercana). */
-export function foldToInstrument(tuning, notes) {
-  const avail = [...new Set(buttons(tuning).flatMap((b) => [b.push, b.pull]))];
-  return notes.map((n) => {
-    const pc = T.midiToPc(n.midi);
-    let best = null;
-    for (const m of avail) if (T.midiToPc(m) === pc && (best == null || Math.abs(m - n.midi) < Math.abs(best - n.midi))) best = m;
-    return { ...n, midi: best ?? n.midi, heard: n.midi };
-  });
-}
-
-/** Une notas repetidas separadas por huecos mínimos (artefactos del trémolo) y quita las muy cortas. */
-export function cleanNotes(notes, { minDur = 0.07, mergeGap = 0.03 } = {}) {
-  const out = [];
-  for (const n of notes) {
-    const prev = out[out.length - 1];
-    if (prev && prev.midi === n.midi && n.start - prev.end < mergeGap) { prev.end = n.end; continue; }
-    if (n.end - n.start >= minDur) out.push({ ...n });
-  }
-  return out;
-}
+export { foldToInstrument, cleanNotes } from './pitch/refine.js';
 
 export function mountVideo(main, state) {
   const t = state.tuning;
@@ -50,6 +31,11 @@ export function mountVideo(main, state) {
         <label>Compás <select name="meter"><option value="2/4">2/4 (paseo, son)</option><option value="6/8">6/8 (merengue, puya)</option><option value="4/4">4/4</option></select></label>
         <label>Detector <select name="algo"><option value="salience">Con conjunto (caja, guacharaca, voz)</option><option value="yin">Acordeón solo</option></select></label>
         <button class="btn accent analyze" disabled>Analizar</button>
+      </div>
+      <div class="row-ctrls refine-ctrls">
+        <label class="chk" title="Quita notas que suenan a voz u otro instrumento: vibrato, registro agudo, tono inestable, fuera de la escala"><input type="checkbox" name="filtrar" checked> Quitar lo que no suena a acordeón</label>
+        <label class="chk" title="Donde falta acordeón (tapado por la voz), vuelve a escuchar con más sensibilidad y copia la misma parte de otra repetición de la canción"><input type="checkbox" name="rellenar" checked> Rellenar huecos (predicción)</label>
+        <label>Limpieza <select name="fuerza"><option value="suave">Suave</option><option value="normal" selected>Normal</option><option value="fuerte">Fuerte</option></select></label>
       </div>
       <p class="status muted">Se procesa en tu dispositivo, no se sube a ningún lado. Sirve un video grabado con el celular. Los enlaces de YouTube no se pueden leer desde el navegador.</p>
       <div class="bar" hidden><div></div></div>
@@ -103,7 +89,7 @@ export function mountVideo(main, state) {
       if (peak > 0) for (let k = 0; k < samples.length; k++) samples[k] /= peak;
 
       const algo = q('[name=algo]').value;
-      let raw, bass;
+      let raw, bass, frames = [];
       if (algo === 'neural') {
         setP(0.08, 'Cargando el modelo y escuchando melodía y bajos… (la primera vez descarga unos 15 MB)');
         ({ notes: raw, bass } = await analyzeNeural(samples, ANALYSIS_SR, { onProgress: (p) => setP(0.08 + p * 0.87) }));
@@ -114,15 +100,25 @@ export function mountVideo(main, state) {
           onProgress: (p) => setP(0.08 + p * 0.6),
         });
         raw = r.notes;
+        frames = r.frames;
         setP(0.7, 'Escuchando los bajos…');
         bass = await analyzeBass(samples, ANALYSIS_SR, { melodyFrames: r.frames, onProgress: (p) => setP(0.7 + p * 0.25) });
       }
       setP(0.97, 'Calculando tempo y tablatura…');
-      const melody = foldToInstrument(t, cleanNotes(raw));
+      let melody = foldToInstrument(t, cleanNotes(raw));
+      let resumen = '';
+      const filtrar = q('[name=filtrar]').checked, rellenar = q('[name=rellenar]').checked;
+      if (frames.length && (filtrar || rellenar)) {
+        setP(0.98, 'Limpiando y rellenando la melodía…');
+        const ref = await refineMelody(melody, { tuning: t, frames, samples, sampleRate: ANALYSIS_SR, filter: filtrar, fill: rellenar, strength: q('[name=fuerza]').value });
+        melody = ref.notes;
+        const pred = ref.stats.reescucha + ref.stats.repeticion;
+        resumen = ` Se quitaron ${ref.stats.removed} notas que no sonaban a acordeón` + (pred ? ` y se predijeron ${pred} (en otro color: compruébalas a oído).` : '.');
+      }
       const song = songFromAnalysis({ title: q('[name=title]').value.trim() || file.name, tuningId: t.id, melody, bass, meter: q('[name=meter]').value, duration: decoded.duration });
       song.source = { file: file.name };
       state.song = song;
-      setP(1, `Listo: ${song.notes.length} notas y ${song.bass.length} golpes de bajo, a unos ${Math.round(song.bpm)} pulsos por minuto. Revisa a oído: es una propuesta, se puede corregir nota por nota.`);
+      setP(1, `Listo: ${song.notes.length} notas y ${song.bass.length} golpes de bajo, a unos ${Math.round(song.bpm)} pulsos por minuto. Revisa a oído: es una propuesta, se puede corregir nota por nota.${resumen}`);
       mountSongPanel(q('.panel-host'), song, { state, video });
       q('.panel-host').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {

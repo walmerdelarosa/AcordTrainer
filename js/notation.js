@@ -107,7 +107,8 @@ export function renderScore(container, song, { onSelect, showStaff = true, lang 
         const n = seg.ref, sp = T.spellPc(T.midiToPc(n.midi), key.pref), s = stepOf(sp, n.midi);
         const y = yOfStep(s);
         const idx = song.notes.indexOf(n);
-        const ng = el('g', { class: 'nt', 'data-i': idx }, g);
+        const ng = el('g', { class: n.pred ? 'nt pred' : 'nt', 'data-i': idx }, g);
+        if (n.pred && seg.first) el('title', {}, ng, n.pred === 'repeticion' ? 'Predicha: copiada de otra repetición de la frase' : 'Predicha: se volvió a escuchar el hueco con más sensibilidad');
         // líneas adicionales
         for (let ls = 28; ls >= s; ls -= 2) el('line', { x1: x - 8, x2: x + 8, y1: yOfStep(ls), y2: yOfStep(ls), class: 'st-line' }, ng);
         for (let ls = 40; ls <= s; ls += 2) el('line', { x1: x - 8, x2: x + 8, y1: yOfStep(ls), y2: yOfStep(ls), class: 'st-line' }, ng);
@@ -142,7 +143,7 @@ export function renderScore(container, song, { onSelect, showStaff = true, lang 
   song.notes.forEach((n, i) => {
     const { x, si } = xOf(n.tick);
     const g = svg.children[si];
-    const tg = el('g', { class: 'tabnote ' + (n.pos ? n.pos.dir : 'none'), 'data-i': i }, g);
+    const tg = el('g', { class: 'tabnote ' + (n.pos ? n.pos.dir : 'none') + (n.pred ? ' pred' : ''), 'data-i': i }, g);
     if (n.pos) {
       const y = LAY.tabTop + ROW_Y[n.pos.btn.row] * LAY.tabGap;
       el('rect', { x: x - 8, y: y - 7, width: 16, height: 14, rx: 3, class: 'tbox' }, tg);

@@ -120,12 +120,13 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
     const ed = q('.editor');
     ed.hidden = false;
     ed.innerHTML = `
-      <b>Nota ${i + 1}:</b> ${T.nameEs(sp)}${T.midiOctave(n.midi)} · compás ${Math.floor(n.tick / tpm) + 1}
+      <b>Nota ${i + 1}:</b>${n.pred ? ` <span class="pred-t" title="No se oyó con claridad: se predijo ${n.pred === 'repeticion' ? 'copiando otra repetición de la frase' : 'volviendo a escuchar el hueco'}">predicha</span>` : ''} ${T.nameEs(sp)}${T.midiOctave(n.midi)} · compás ${Math.floor(n.tick / tpm) + 1}
       · ${n.pos ? `${ROWS.find((r) => r.id === n.pos.btn.row).label.toLowerCase()}, botón ${n.pos.btn.index}, <span class="${n.pos.dir}-t">${n.pos.dir === 'push' ? 'cerrando' : 'abriendo'}</span>` : 'sin botón'}
       <div class="row-ctrls">
         <button class="btn ghost sm" data-a="alt" ${alts.length < 2 ? 'disabled' : ''}>Otra posición (${alts.length})</button>
         <button class="btn ghost sm" data-a="down">− semitono</button><button class="btn ghost sm" data-a="up">+ semitono</button>
         <button class="btn ghost sm" data-a="shorter">− corta</button><button class="btn ghost sm" data-a="longer">+ larga</button>
+        ${n.pred ? '<button class="btn ghost sm" data-a="ok" title="La escuchaste y está bien: deja de marcarse como predicha">Confirmar</button>' : ''}
         <button class="btn ghost sm danger" data-a="del">Borrar</button>
         <button class="btn ghost sm" data-a="refinger" title="Recalcula botones y fuelle de toda la canción">Re-digitar todo</button>
         <button class="btn ghost sm" data-a="close">Cerrar</button>
@@ -142,9 +143,11 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
       setPos(alts[(k + 1) % alts.length]);
     } else if (a === 'up' || a === 'down') {
       n.midi += a === 'up' ? 1 : -1;
+      delete n.pred;
       const alts = positionsForMidi(tuning, n.midi);
       setPos(alts.find((p) => p.dir === n.dir) || alts[0] || null);
-    } else if (a === 'shorter') n.dur = Math.max(1, n.dur - 1);
+    } else if (a === 'ok') delete n.pred;
+    else if (a === 'shorter') n.dur = Math.max(1, n.dur - 1);
     else if (a === 'longer') {
       const next = song.notes[selected + 1];
       if (!next || n.tick + n.dur < next.tick) n.dur += 1;

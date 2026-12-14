@@ -78,6 +78,33 @@ Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra
 - Teclado del PC girado 90°: a la derecha, Q arriba (Q = botón 1 de afuera, W = botón 2); a la izquierda, P arriba (P = botón 1, O = botón 2). La vista del acordeón no se voltea; solo cambian las letras. Opción aparte para que la fila Q sea la hilera de adentro.
 - Calentamientos del curso básico: ejercicios 1 (traslados verticales), 2 (traslados entre hileras), 3/9 (escala con repeticiones) y 7 (agilidad), con el dedo de cada nota (`js/warmups.js`). Faltan por pasar los ejercicios 4, 5, 6, 8 y 10 (intervalos y posiciones) con su digitación.
 
+## Reconocimiento de canciones: limpieza y relleno (dic. 2026)
+
+`js/pitch/refine.js`, después de `foldToInstrument(cleanNotes(...))` y solo con los detectores clásicos:
+
+- **¿Suena a acordeón?** Regresión logística sobre 5 rasgos por nota: desviación del tono en cents (vibrato), distancia bajo MIDI 72, claridad, fracción de cuadros en el tono y log-duración. Pesos ajustados con el banco sintético. Umbral por fuerza: suave 0,28, normal 0,4, fuerte 0,55.
+- **Ruido que queda tras el filtro**:
+  - unión de pedazos;
+  - absorción de saltos a armónicos: una nota a +7 o +4 semitonos, o la misma nota, justo después de otra que sigue sonando en el espectro;
+  - filtro de escala cuando la canción se ajusta bien a una escala mayor.
+- **Relleno**:
+  - re-escucha del hueco con umbral bajo;
+  - repetición por cromagrama: desfases con mayor autosimilitud, alineación por tramos de 3 s y aceptación si el parecido local supera la base de la canción. Cada nota copiada debe tener energía en el hueco;
+  - rescate de notas filtradas que la repetición confirma.
+- **Marcado**: las notas predichas se guardan con `pred` (`'repeticion'` o `'reescucha'`) y se ven en morado. Se pueden confirmar en el editor.
+
+**Medición en el banco sintético.** 12 canciones por banco. La estructura es A B A B. El acordeón viene de las muestras reales; la voz es sintética, con vibrato, y canta en las secciones 2–3. Hay caja, guacharaca y mano izquierda. Precisión de nota: inicio ±80 ms y misma clase de nota.
+
+| Banco | Sin refinar (P / R / F1) | Con limpieza y relleno (P / R / F1) | Notas de voz que se cuelan |
+|---|---|---|---|
+| semilla 7 | 0,26 / 0,37 / 0,30 | 0,37 / 0,33 / 0,34 | 193 → 59 |
+| semilla 99 | 0,34 / 0,51 / 0,40 | 0,52 / 0,50 / 0,50 | 182 → 33 |
+
+**Limitaciones:**
+- Son números sintéticos, así que faltan pruebas con grabaciones reales.
+- Solo 35–40 % de las notas predichas aciertan dentro de ±80 ms. Por eso se marcan y no se dan por buenas.
+- La mayoría de lo que falta son notas que el detector nunca ve bajo la voz. Para eso la vía es la red neuronal entrenada con voz mezclada.
+
 ## Pendiente de validar con un acordeonero
 
 - [x] Octava real de los botones auxiliares en Cinco Letras, medida con un acordeón real (dic. 2026): el auxiliar de adentro suena Fa♯5 / Mi5 (una octava arriba de lo que decía el mapa; corregido en `BASE`). Los de afuera y del medio coinciden. Falta el registro absoluto de las otras afinaciones.

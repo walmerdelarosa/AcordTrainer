@@ -278,6 +278,13 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 .bjnum { font-size: 7.5px; text-anchor: middle; fill: var(--muted); }
 .cursor { stroke: var(--azul); stroke-width: 2.5; opacity: .75; pointer-events: none; }
 .nt, .tabnote { cursor: pointer; }
+/* Notas predichas (relleno de huecos): otro color y borde punteado hasta que se confirmen */
+.nt.pred .head { fill: #7b5cc4; }
+.tabnote.pred .tbox { stroke: #7b5cc4; stroke-width: 1.4; stroke-dasharray: 3 2; }
+.tabnote.pred .tnum { fill: #5a3fa3; }
+.refine-ctrls { margin-top: .4rem; }
+.pred-t { color: #5a3fa3; font-size: .85em; border: 1px dashed #7b5cc4; border-radius: 4px; padding: 0 .3em; }
+.refine-ctrls .chk { display: inline-flex; align-items: center; gap: .35rem; }
 .nt.sel .head, .tabnote.sel .tbox { fill: var(--amarillo) !important; }
 .nt.ok .head, .tabnote.ok .tbox { fill: var(--verde) !important; }
 .nt.miss .head, .tabnote.miss .tbox { fill: var(--rojo) !important; }
