@@ -8,6 +8,7 @@ Reporta F1 por nota (ataque a ±80 ms, porque el CSV viene ajustado al compás; 
 a la octava del teclado) y F1 de la mano izquierda (tipo y nota, ±100 ms).
 """
 import argparse
+import sys
 import csv
 
 import numpy as np
@@ -22,6 +23,11 @@ PC = ['Do', 'Do#', 'Re', 'Mib', 'Mi', 'Fa', 'Fa#', 'Sol', 'Lab', 'La', 'Sib', 'S
 
 
 def main():
+    for _s in (sys.stdout, sys.stderr):  # consola de Windows: no caerse por caracteres raros
+        try:
+            _s.reconfigure(errors='replace')
+        except Exception:
+            pass
     ap = argparse.ArgumentParser()
     ap.add_argument('checkpoint')
     ap.add_argument('--reales')

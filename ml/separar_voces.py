@@ -42,6 +42,11 @@ def sin_silencios(x):
 
 
 def main():
+    for _s in (sys.stdout, sys.stderr):  # consola de Windows: no caerse por caracteres raros
+        try:
+            _s.reconfigure(errors='replace')
+        except Exception:
+            pass
     ap = argparse.ArgumentParser()
     ap.add_argument('videos')
     ap.add_argument('--salida', default=os.path.join('ml', 'datos'))
