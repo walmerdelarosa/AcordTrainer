@@ -346,3 +346,67 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 .toast a { color: var(--amarillo); font-weight: 700; }
 .rec-redo { background: var(--push-soft); border: 2px solid var(--push); border-radius: 8px; padding: .4rem .7rem; margin-bottom: .6rem; }
 .rec-redo p { margin: .3rem 0; }
+
+/* ---------- Práctica: botonera grande y bucle ---------- */
+.practice .target-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.big-finger { display: inline-flex; flex-direction: column; vertical-align: middle; margin-left: .5rem; padding: .15rem .55rem; border-radius: 10px; background: var(--negro); color: var(--amarillo); font-size: 1.4rem; line-height: 1; text-align: center; }
+.big-finger small { font-family: var(--body); font-size: .7rem; color: var(--crema); margin-top: .15rem; }
+.need-bellows { margin-top: .45rem; display: inline-flex; flex-direction: column; padding: .35rem .7rem; border-radius: 8px; color: #fff; font-weight: 800; font-size: 1.15rem; animation: pulse 1s ease-in-out infinite; }
+.need-bellows small { font-weight: 600; font-size: .78rem; opacity: .9; }
+.need-bellows.pull { background: var(--pull); } .need-bellows.push { background: var(--push); }
+@keyframes pulse { 50% { transform: scale(1.04); } }
+.bellows-bar.need { outline: 4px solid var(--amarillo); outline-offset: 2px; animation: pulse 1s ease-in-out infinite; }
+.stats { display: flex; gap: 1rem; flex-wrap: wrap; }
+.stats > div { display: flex; flex-direction: column; }
+.stats b { font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1.1; }
+.goal { display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; margin: .3rem 0 .6rem; }
+.goal-bar { flex: 1 1 160px; height: 10px; border-radius: 5px; background: #e8dcc0; overflow: hidden; }
+.goal-bar i { display: block; height: 100%; width: 0; background: var(--verde); transition: width .3s; }
+.goal-done { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 40; }
+.gd-card { background: var(--negro); color: var(--crema); border: 3px solid var(--amarillo); border-radius: 10px; padding: .7rem 1rem; display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; box-shadow: 4px 4px 0 var(--tierra); max-width: min(92vw, 620px); }
+.gd-card b { color: var(--amarillo); font-family: var(--display); font-weight: 400; font-size: 1.2rem; }
+.settings-grid { display: grid; gap: .45rem; margin-top: .5rem; }
+.settings-grid label { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.practice .settings .mic-only { display: none; } .practice.using-mic .settings .mic-only { display: flex; }
+.round-log { min-height: 1.3em; margin-top: .4rem; }
+.chip .fing { display: inline-block; min-width: 1.2em; margin-left: .15em; padding: 0 .3em; border-radius: 4px; background: var(--negro); color: var(--amarillo); font-size: .8em; font-weight: 800; text-align: center; }
+.wu-how { max-width: 72ch; }
+.finger-guide { margin: .4rem 0 .2rem; }
+.finger-guide summary { cursor: pointer; font-weight: 700; }
+.fg-body { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: .5rem; }
+.fg-body ul { margin: .3rem 0; padding-left: 1.1rem; }
+.hand { width: 110px; }
+.hand path { fill: var(--negro); }
+.hand text { font: 800 14px var(--body); fill: var(--tierra); text-anchor: middle; }
+.wu-info { margin-top: 1rem; }
+@media (max-width: 560px) { .fg-body { grid-template-columns: 1fr; } .hand { width: 90px; } .practice .target-row { grid-template-columns: 1fr 1fr; } }
+
+/* Botonera: realce de la nota que toca y la que sigue */
+.kb-halo { fill: none; stroke: var(--amarillo); stroke-width: 4; opacity: .9; animation: halo 1.1s ease-in-out infinite; pointer-events: none; }
+@keyframes halo { 50% { opacity: .35; } }
+.kb.focus .kb-btn:not(.has-mark):not(.pressed) { opacity: .5; }
+.surface.big .kb-lbl { font-size: 14px; }
+.surface.big .kb-lbl.small { font-size: 11.5px; }
+.surface.big .kb-sub { font-size: 9px; }
+.surface.big .kb-hint { font-size: 10.5px; }
+.surface.big .kb-circle.marked { stroke-width: 4.5; }
+.surface.big .kb-circle.marked.active { stroke-width: 6; }
+.surface.big .kb-btn.has-mark .kb-lbl { font-size: 17px; font-weight: 900; }
+
+/* Escritorio: la práctica a la izquierda y la botonera grande a la derecha */
+@media (min-width: 1100px) {
+  body.page-practice .rail { display: none !important; }
+  body.page-practice main, body.page-practice .foot { margin-left: 0 !important; margin-right: 0 !important; max-width: none; }
+  body.page-practice main { padding-left: 1.4rem; padding-right: 1.4rem; }
+  .practice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 46%); gap: 1.4rem; align-items: start; }
+  .practice > .goal-done { grid-column: 1 / -1; }
+  .pr-kb { position: sticky; top: calc(var(--top-h) + .6rem); }
+  .pr-kb .kb-wrap { overflow: visible; }
+  .pr-kb .kb-wrap:not(.horizontal) .kb { height: calc(100vh - var(--top-h) - 190px); min-height: 420px; width: auto; max-width: 100%; }
+  .pr-kb .kb-wrap.horizontal .kb { min-width: 0; max-width: 100%; width: 100%; }
+  .pr-kb .kb-help { display: none; }
+  .practice .practice-score { max-height: 38vh; }
+}
+@media (prefers-reduced-motion: reduce) { .need-bellows, .bellows-bar.need, .kb-halo { animation: none; } }
+.practice select { max-width: 100%; }
+.practice .page-head label { display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center; max-width: 100%; }
