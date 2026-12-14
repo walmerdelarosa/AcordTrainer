@@ -7,6 +7,7 @@ Opcional: --reales ml/datos/reales  (pares video/audio + CSV corregido, para med
 Guarda en ml/runs/<fecha>/: mejor.pt (mejor validación), ultimo.pt y registro.csv.
 """
 import argparse
+import warnings
 import csv
 import glob
 import json
@@ -94,6 +95,8 @@ def cargar_reales(carpeta):
 
 
 def main():
+    # con precisión mixta, los primeros pasos pueden saltarse; el aviso de PyTorch es inofensivo
+    warnings.filterwarnings('ignore', message='Detected call of `lr_scheduler.step()`')
     ap = argparse.ArgumentParser()
     ap.add_argument('--paquete', required=True, help='carpeta samples/cinco-letras o el ZIP exportado por la app')
     ap.add_argument('--voces', help='carpeta con pistas de voz (separar_voces.py)')
