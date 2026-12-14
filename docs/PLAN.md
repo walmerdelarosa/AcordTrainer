@@ -75,7 +75,7 @@ Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra
 - Bucle continuo: al terminar una vuelta empieza la siguiente sin presionar nada; con teclado arranca sola. Racha, vueltas, vueltas limpias seguidas y metas (3/5/10 vueltas limpias o racha de 25/50/100); la mejor racha se guarda por ejercicio.
 - Periodo de gracia del fuelle (0–400 ms, 150 por defecto): al mover el fuelle con un botón presionado, la nota nueva espera la gracia; si el botón se suelta antes, no suena ni cuenta. Se aplica en todo el instrumento (`controller.js`).
 - Vista automática: la botonera muestra la cara (cerrando/abriendo) de la nota que sigue y avisa cuándo mover el fuelle.
-- Botonera: invertir botones (el 1 al otro extremo) e invertir hileras (adentro ↔ afuera), en las dos orientaciones; el teclado del PC sigue la inversión.
+- Teclado del PC girado 90°: a la derecha, Q arriba (Q = botón 1 de afuera, W = botón 2); a la izquierda, P arriba (P = botón 1, O = botón 2). La vista del acordeón no se voltea; solo cambian las letras. Opción aparte para que la fila Q sea la hilera de adentro.
 - Calentamientos del curso básico: ejercicios 1 (traslados verticales), 2 (traslados entre hileras), 3/9 (escala con repeticiones) y 7 (agilidad), con el dedo de cada nota (`js/warmups.js`). Faltan por pasar los ejercicios 4, 5, 6, 8 y 10 (intervalos y posiciones) con su digitación.
 
 ## Pendiente de validar con un acordeonero
