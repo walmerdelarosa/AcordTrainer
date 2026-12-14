@@ -1,4 +1,4 @@
-// Práctica: ejercicios, calentamientos del libro o canciones, con el teclado (PC o pantalla)
+// Práctica: ejercicios, calentamientos o canciones, con el teclado (PC o pantalla)
 // o con el micrófono (acordeón real). Se repite sin parar: al terminar una vuelta empieza la
 // siguiente, y las metas dicen cuándo ya está bien para parar.
 // Modo paso a paso (espera la nota) o con ritmo (guacharaca, mide si llegas a tiempo).
@@ -56,7 +56,7 @@ export function mountPractice(main, state, F) {
     <header class="page-head"><h1>A practicar</h1>
       <div class="row-ctrls">
         <label>Qué tocar <select name="source">
-          <optgroup label="Calentamiento y destreza (curso de Diego Romero)">
+          <optgroup label="Calentamiento y destreza">
             ${WARMUPS.map((w) => `<option value="wu:${w.id}" ${ex?.id === w.id ? 'selected' : ''}>Ej. ${w.reps ? '3 y 9' : w.n}: ${esc(w.title)}</option>`).join('')}
           </optgroup>
           <optgroup label="Escalas y canciones">
@@ -103,6 +103,7 @@ export function mountPractice(main, state, F) {
           <label>Fuelle <select name="bellows"><option value="hold">Mantener = abrir</option><option value="toggle">Cada toque cambia</option></select></label>
           <label>Gracia al mover el fuelle <input type="range" name="grace" min="0" max="400" step="25"> <output class="grace-v"></output></label>
           <label class="check"><input type="checkbox" name="autoview"> La botonera muestra la dirección de la próxima nota</label>
+          <label>Vista de la botonera <select name="orient"><option value="vertical">Como el acordeón</option><option value="horizontal">Como teclado de PC</option></select></label>
           <p class="muted small">La gracia es el tiempo que espera la app después de mover el fuelle antes de tomar la nota del botón que sigue presionado. Si sueltas el botón dentro de ese tiempo, no suena ni cuenta como error (en el acordeón real tampoco sonaría).</p>
           <label class="mic-only">Detector <select name="algo"><option value="salience">Espectral (tolera los bajos)</option><option value="yin">YIN (solo melodía)</option></select></label>
           <label class="mic-only">Sensibilidad <input type="range" name="rms" min="0.002" max="0.05" step="0.001" value="0.01"></label>
@@ -127,13 +128,16 @@ export function mountPractice(main, state, F) {
               <li><b>Bajando</b> se toca 1-2-3-4; <b>subiendo</b>, 4-3-2-1. Para seguir, la mano se corre un botón y repite.</li>
               <li>En la escala, cada dedo se queda en su botón y lo que cambia es el fuelle: los dedos 1, 2 y 3 <b>cierran y abren</b>; el 4 <b>abre y cierra</b>.</li>
             </ul>
-            <p class="muted small">Según el ${esc('Curso de acordeón básico de Diego Romero')}. Consejo general, no del libro: empieza despacio, con la mano relajada, y sube la velocidad solo cuando la vuelta salga limpia.</p>
+            <p class="muted small">Empieza despacio, con la mano relajada, y sube la velocidad solo cuando la vuelta salga limpia.</p>
           </div>
         </div>
       </details>
     </section>
     </div>
-    <aside class="pr-kb"><div class="surface-host"></div></aside>
+    <aside class="pr-kb">
+      <div class="kb-target" aria-live="polite"><span class="kt-note">—</span><span class="kt-finger" hidden></span><span class="kt-dir"></span><span class="kt-need" hidden></span><span class="kt-streak"></span></div>
+      <div class="surface-host"></div>
+    </aside>
     <div class="goal-done" hidden></div>`;
   main.append(root);
   document.body.classList.add('page-practice');
@@ -191,10 +195,10 @@ export function mountPractice(main, state, F) {
   // ----- Pantalla -----
   function show() {
     const tg = active[cur];
-    if (!tg) { q('.big-note').textContent = '¡Listo!'; q('.where').textContent = ''; ctrl.mark([]); ctrl.setView(null); showNeed(); return; }
+    if (!tg) { q('.big-note').textContent = '¡Listo!'; q('.kt-note').textContent = '¡Listo!'; q('.where').textContent = ''; ctrl.mark([]); ctrl.setView(null); showNeed(); return; }
     q('.big-note').innerHTML = esc(tg.name) + (tg.finger != null ? ` <span class="big-finger">dedo ${tg.finger}<small>${FINGERS[tg.finger]}</small></span>` : '');
     const row = tg.bass ? `Bajos, ${tg.kind} ${bassNumber(tg.pos.btn)}`
-      : `${ROWS.find((r) => r.id === tg.pos?.btn.row)?.label ?? ''}, botón ${tg.pos?.btn.index}${ex?.warmup ? ` (n.º ${bookNumber(tg.pos.btn)} del libro)` : ''}`;
+      : `${ROWS.find((r) => r.id === tg.pos?.btn.row)?.label ?? ''}, botón ${tg.pos?.btn.index}${ex?.warmup ? ` (n.º ${bookNumber(tg.pos.btn)} de 31)` : ''}`;
     q('.where').innerHTML = tg.pos ? `${esc(row)} · <b class="${tg.pos.dir}-t">${DIR_ES[tg.pos.dir]}</b>` : '';
     const next = active[cur + 1];
     const marks = [];
@@ -207,9 +211,48 @@ export function mountPractice(main, state, F) {
     ctrl.setView(running && autoView && tg.pos ? tg.pos.dir : null);
     if (score && mode === 'step') { if (!bassOnly) score.select(tg.i); score.setCursor(tg.tick); }
     if (chips) chips.querySelectorAll('li').forEach((li) => li.classList.toggle('on', +li.dataset.k === cur));
+    keepInView();
+    q('.kt-note').textContent = tg.name;
+    q('.kt-finger').hidden = tg.finger == null;
+    if (tg.finger != null) q('.kt-finger').textContent = `dedo ${tg.finger}`;
+    q('.kt-dir').textContent = tg.pos ? DIR_ES[tg.pos.dir] : '';
+    q('.kt-dir').className = `kt-dir ${tg.pos?.dir || ''}`;
     showNeed();
     showStats();
   }
+
+  /** Si la botonera no cabe entera (pantalla baja o zoom alto), desplaza su columna para que
+   * el botón que toca quede a la vista, sin mover la página. */
+  function keepInView() {
+    requestAnimationFrame(() => {
+      const aside = q('.pr-kb'), halo = aside?.querySelector('.kb-halo');
+      if (!halo) return;
+      const wrap = aside.querySelector('.kb-wrap');
+      for (const box of [aside, wrap]) {
+        const bb = box.getBoundingClientRect(), r = halo.getBoundingClientRect();
+        // solo la parte que de verdad se ve en la ventana (sin la franja de arriba ni el fuelle)
+        const strip = box === aside ? aside.querySelector('.kb-target').offsetHeight : 0;
+        const bar = box === aside ? (aside.querySelector('.bellows-bar')?.offsetHeight || 0) : 0;
+        const top = Math.max(bb.top, 0) + strip, bottom = Math.min(bb.bottom, innerHeight) - bar;
+        const left = Math.max(bb.left, 0), right = Math.min(bb.right, innerWidth);
+        const cy = (r.top + r.bottom) / 2, cx = (r.left + r.right) / 2;
+        // si el botón se acerca al borde, se centra (así también se ve el que sigue)
+        if (box.scrollHeight > box.clientHeight + 2 && (r.top < top + 40 || r.bottom > bottom - 40)) box.scrollTop += cy - (top + bottom) / 2;
+        if (box.scrollWidth > box.clientWidth + 2 && (r.left < left + 40 || r.right > right - 40)) box.scrollLeft += cx - (left + right) / 2;
+      }
+    });
+  }
+  /** La columna de la botonera no pasa del borde inferior de la ventana, esté o no desplazada la página. */
+  function fitAside() {
+    const aside = q('.pr-kb');
+    if (!aside || getComputedStyle(aside).position !== 'sticky') { if (aside) aside.style.maxHeight = ''; return; }
+    aside.style.maxHeight = `${Math.max(320, innerHeight - Math.max(aside.getBoundingClientRect().top, 0) - 8)}px`;
+  }
+  let fitRaf = 0;
+  const onScroll = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => { fitAside(); }); };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
+  requestAnimationFrame(() => { fitAside(); keepInView(); });
 
   /** Aviso grande cuando hay que cambiar el fuelle para la nota que sigue. */
   function showNeed() {
@@ -223,6 +266,9 @@ export function mountPractice(main, state, F) {
         : `↔ Cierra el fuelle <small>${prefs.bellowsMode === 'hold' ? 'suelta la barra espaciadora' : 'toca la barra espaciadora'}</small>`;
     }
     bar?.classList.toggle('need', !!need);
+    const kn = q('.kt-need');
+    kn.hidden = !need;
+    if (need) { kn.textContent = need === 'pull' ? '↔ abre el fuelle' : '↔ cierra el fuelle'; kn.className = `kt-need ${need}`; }
   }
   const offDir = ctrl.onDir(() => showNeed());
 
@@ -230,6 +276,7 @@ export function mountPractice(main, state, F) {
     q('.tally').textContent = `${hits} / ${hits + misses}`;
     q('.st-streak').textContent = streak;
     q('.st-rounds').textContent = rounds;
+    q('.kt-streak').textContent = `racha ${streak}`;
     let p = 0, txt = '';
     if (goal.rounds) { p = Math.min(1, cleanRow / goal.rounds); txt = `${cleanRow} de ${goal.rounds} vueltas limpias seguidas`; }
     else if (goal.streak) { p = Math.min(1, streak / goal.streak); txt = `racha ${streak} de ${goal.streak}`; }
@@ -487,10 +534,12 @@ export function mountPractice(main, state, F) {
     q('[name=grace]').value = prefs.grace;
     q('.grace-v').textContent = prefs.grace ? `${prefs.grace} ms` : 'sin gracia';
     q('[name=autoview]').checked = autoView;
+    q('[name=orient]').value = prefs.orientation;
     showNeed();
   };
   q('[name=bellows]').onchange = (e) => ctrl.setPrefs({ bellowsMode: e.target.value });
   q('[name=grace]').oninput = (e) => ctrl.setPrefs({ grace: +e.target.value });
+  q('[name=orient]').onchange = (e) => ctrl.setPrefs({ orientation: e.target.value });
   q('[name=autoview]').onchange = (e) => { autoView = e.target.checked; store.set('practice.autoview', autoView); show(); };
   const offPrefs = ctrl.onPrefs(syncSettings);
   syncSettings();
@@ -507,6 +556,7 @@ export function mountPractice(main, state, F) {
   show();
   state.cleanup.push(() => {
     stop(); surface.destroy(); offDir(); offPrefs();
+    removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll);
     ctrl.setView(null);
     document.body.classList.remove('page-practice');
   });

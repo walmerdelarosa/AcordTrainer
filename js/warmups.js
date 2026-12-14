@@ -1,14 +1,13 @@
-// Calentamiento y destreza de la mano derecha, tomados del "Curso de acordeón básico" de
-// Diego Romero (ejercicios 1, 2, 3, 7 y 9). Cada paso dice botón, dirección del fuelle y dedo.
+// Calentamiento y destreza de la mano derecha (ejercicios 1, 2, 3, 7 y 9 del curso básico).
+// Cada paso dice botón, dirección del fuelle y dedo.
 //
-// Numeración del libro: botones 1–10 = hilera de afuera, 11–21 = del medio, 22–31 = de adentro,
+// Numeración de los botones:  1–10 = hilera de afuera, 11–21 = del medio, 22–31 = de adentro,
 // contados de arriba hacia abajo. Dedos: 0 pulgar, 1 índice, 2 medio, 3 anular, 4 meñique.
 // Los ejercicios se definen por posición, así sirven en cualquier afinación.
 import * as T from './theory.js';
 import { buttons } from './instrument.js';
 
 export const FINGERS = ['pulgar', 'índice', 'medio', 'anular', 'meñique'];
-export const SOURCE = 'Curso de acordeón básico, Diego Romero';
 const VIDEO = {
   1: 'https://youtu.be/-nBz6C42sGs', 2: 'https://youtu.be/4IQ780bKZe8', 3: 'https://youtu.be/cb2ISSrqFXA',
   7: 'https://youtu.be/-_qlbyRyawA', 9: 'https://youtu.be/BzS0Z_ibnsA',
@@ -85,7 +84,7 @@ export function warmupExercise(tuning, id, reps = 1) {
   return {
     id: w.id, warmup: true,
     title: w.title + (w.reps && reps > 1 ? ` (×${reps})` : ''),
-    book: `Ejercicio ${w.reps && reps === 1 ? 3 : w.n} del ${SOURCE}`,
+    book: `Ejercicio ${w.reps && reps === 1 ? 3 : w.n}`,
     video: VIDEO[w.reps && reps === 1 ? 3 : w.n],
     how: w.how,
     midis,
@@ -95,7 +94,7 @@ export function warmupExercise(tuning, id, reps = 1) {
   };
 }
 
-/** Número del botón en el libro (1–31). */
+/** Número del botón en la numeración 1–31 (afuera, medio, adentro; de arriba hacia abajo). */
 export function bookNumber(btn) {
   return btn.row === 'afuera' ? btn.index : btn.row === 'medio' ? 10 + btn.index : 21 + btn.index;
 }
