@@ -6,6 +6,7 @@ import { analyzeBuffer } from './pitch/tracker.js';
 import { analyzeBass } from './pitch/bass.js';
 import { neuralConfig, analyzeNeural } from './pitch/neural.js';
 import { songFromAnalysis } from './song.js';
+import { mountVerifier } from './verify.js';
 import { foldToInstrument, cleanNotes, refineMelody } from './pitch/refine.js';
 import { mountSongPanel } from './songview.js';
 import { icon } from './icons.js';
@@ -41,11 +42,12 @@ export function mountVideo(main, state) {
       <div class="bar" hidden><div></div></div>
       <video controls playsinline hidden></video>
     </div>
+    <div class="verify-host"></div>
     <div class="panel-host"></div>`;
   main.append(root);
   const q = (s) => root.querySelector(s);
   const video = q('video');
-  let file = null;
+  let file = null, verifier = null;
 
   // Si hay un modelo entrenado publicado, se ofrece y queda elegido por defecto
   neuralConfig().then((cfg) => {
@@ -106,12 +108,13 @@ export function mountVideo(main, state) {
       }
       setP(0.97, 'Calculando tempo y tablatura…');
       let melody = foldToInstrument(t, cleanNotes(raw));
-      let resumen = '';
+      let resumen = '', removed = [];
       const filtrar = q('[name=filtrar]').checked, rellenar = q('[name=rellenar]').checked;
       if (frames.length && (filtrar || rellenar)) {
         setP(0.98, 'Limpiando y rellenando la melodía…');
         const ref = await refineMelody(melody, { tuning: t, frames, samples, sampleRate: ANALYSIS_SR, filter: filtrar, fill: rellenar, strength: q('[name=fuerza]').value });
         melody = ref.notes;
+        removed = ref.removed;
         const pred = ref.stats.reescucha + ref.stats.repeticion;
         resumen = ` Se quitaron ${ref.stats.removed} notas que no sonaban a acordeón` + (pred ? ` y se predijeron ${pred} (en otro color: compruébalas a oído).` : '.');
       }
@@ -119,8 +122,10 @@ export function mountVideo(main, state) {
       song.source = { file: file.name };
       state.song = song;
       setP(1, `Listo: ${song.notes.length} notas y ${song.bass.length} golpes de bajo, a unos ${Math.round(song.bpm)} pulsos por minuto. Revisa a oído: es una propuesta, se puede corregir nota por nota.${resumen}`);
-      mountSongPanel(q('.panel-host'), song, { state, video });
-      q('.panel-host').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      verifier?.destroy();
+      const panel = mountSongPanel(q('.panel-host'), song, { state, video });
+      verifier = await mountVerifier(q('.verify-host'), { video, samples, sampleRate: ANALYSIS_SR, song, removed, panel, state });
+      q('.verify-host').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);
       q('.status').textContent = 'No se pudo analizar este archivo: ' + e.message;
