@@ -60,7 +60,7 @@ Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir
 
 La app suena **solo con grabaciones del acordeón real**; el sintetizador se eliminó. La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) se publica en `samples/cinco-letras/` y se transpone a las otras afinaciones. Un botón sin grabar suena con la grabación más cercana; si un tipo (pitos, bajos o acordes) no tiene ninguna, no suena y la app avisa.
 
-Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra el retumbo, reducción de ruido entre armónicos, sostenido aplanado, bucle que respeta el latido del trémolo con fundido de 80 ms). La grabadora hace lo mismo al grabar, salvo la reducción de ruido, y rechaza las tomas donde el retumbo tapa la nota. Primer paquete (dic. 2026): 81 de 86 sonidos; 5 pitos para regrabar. La guacharaca y la caja del metrónomo siguen generadas por código.
+Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra el retumbo, reducción de ruido entre armónicos, sostenido aplanado, bucle que respeta el latido del trémolo con fundido de 80 ms). La grabadora hace lo mismo al grabar, salvo la reducción de ruido, y rechaza las tomas donde el retumbo tapa la nota. Paquete completo (dic. 2026): los 86 sonidos, pulidos. Las 5 tomas que el retumbo tapaba se regrabaron con el portátil lejos del fuelle. La guacharaca y la caja del metrónomo siguen generadas por código.
 
 ## Modelo neuronal (AcordNet)
 
