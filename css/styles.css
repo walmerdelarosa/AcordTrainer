@@ -462,3 +462,22 @@ body.page-practice .rail-fab, body.page-practice .rail-sheet { display: none !im
 
 /* Una columna (celular, tablet vertical): la nota fija arriba y el fuelle fijo abajo mientras se ve la botonera */
 .pr-kb .kb-target { position: sticky; top: 0; z-index: 4; }
+
+/* ----- Verificar la extracción contra el video ----- */
+.verify { display: grid; grid-template-columns: minmax(220px, 34%) 1fr; gap: .7rem; align-items: start; background: var(--crema, #fbf5e6); border: 2px solid var(--negro); border-radius: 10px; padding: .6rem; margin: .8rem 0; }
+.vf-pinned { position: sticky; top: calc(var(--stick-top, 0px) + .3rem); z-index: 12; }
+.vf-pinned .verify { box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.verify .vf-video video { margin: 0; max-height: 30vh; }
+.vf-ctrls { display: flex; flex-wrap: wrap; gap: .35rem .8rem; align-items: center; font-size: .9rem; }
+.vf-ctrls input[type=range] { width: 90px; vertical-align: middle; }
+.vf-roll { position: relative; margin-top: .4rem; }
+.vf-roll canvas { display: block; width: 100%; height: clamp(150px, 26vh, 260px); border-radius: 6px; cursor: crosshair; touch-action: pan-y; }
+.vf-msg { position: absolute; inset: 0; display: grid; place-items: center; color: #ddd; }
+.vf-legend { margin-top: .3rem; }
+.rm-t { color: #777; border: 1px dashed #999; border-radius: 4px; padding: 0 .3em; font-size: .85em; }
+@media (max-width: 760px) {
+  .verify { grid-template-columns: 1fr; }
+  .verify .vf-video video { max-height: 22vh; }
+  .vf-roll canvas { height: 150px; }
+  .vf-pinned { position: static; }
+}

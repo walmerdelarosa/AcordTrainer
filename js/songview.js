@@ -222,7 +222,7 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
   q('.csv').onclick = () => download(base() + '.csv', '﻿' + toCSV(song), 'text/csv;charset=utf-8');
 
   state.cleanup.push(() => { player.stop(); ro.disconnect(); });
-  return { player, redraw: draw, song };
+  return { player, redraw: draw, song, select, selected: () => selected };
 }
 
 export { tabCode };

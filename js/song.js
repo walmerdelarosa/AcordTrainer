@@ -47,7 +47,7 @@ export function songFromAnalysis({ title, tuningId, melody, bass, meter = '2/4',
     title: title || 'Canción sin título',
     tuningId, meter, bpm, offset, duration,
     created: new Date().toISOString(),
-    notes: mel.map((n) => ({ t0: n.start, t1: n.end, midi: n.midi, btnId: n.pos?.btn.id ?? null, dir: n.pos?.dir ?? null, pos: n.pos, ...(n.predicted ? { pred: n.predicted } : {}) })),
+    notes: mel.map((n) => ({ t0: n.start, t1: n.end, midi: n.midi, btnId: n.pos?.btn.id ?? null, dir: n.pos?.dir ?? null, pos: n.pos, ...(n.predicted ? { pred: n.predicted } : {}), ...(n.heard != null && Math.round(n.heard) !== n.midi ? { heard: Math.round(n.heard) } : {}) })),
     bass: bas.map((b) => ({ t0: b.start, t1: b.end, kind: b.kind, pc: b.pc, quality: b.quality, btnId: b.pos?.btn.id ?? null, dir: b.pos?.dir ?? null, pos: b.pos })),
   };
   return requantize(song);
