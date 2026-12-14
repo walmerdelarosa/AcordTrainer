@@ -56,19 +56,28 @@ def main():
         os.makedirs(os.path.join(a.salida, d), exist_ok=True)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     sep = Separator(model=a.modelo, device=dev)  # la primera vez descarga el modelo (~80 MB)
+    fallos = []
     for i, v in enumerate(vids, 1):
         name = os.path.splitext(os.path.basename(v))[0]
         if os.path.exists(os.path.join(a.salida, 'voces', name + '.wav')):
             continue
         print(f'[{i}/{len(vids)}] {name}', flush=True)
-        wav = torch.from_numpy(leer_estereo(v, sep.samplerate))
-        _, stems = sep.separate_tensor(wav, sep.samplerate)
-        g = gcd(SR, sep.samplerate)
-        for stem, carpeta in (('vocals', 'voces'), ('drums', 'percusion')):
-            x = stems[stem].mean(0).cpu().numpy()
-            x = sin_silencios(resample_poly(x, SR // g, sep.samplerate // g).astype(np.float32))
-            if len(x) > SR * 5:
-                sf.write(os.path.join(a.salida, carpeta, name + '.wav'), x, SR)
+        try:
+            wav = torch.from_numpy(leer_estereo(v, sep.samplerate))
+            _, stems = sep.separate_tensor(wav, sep.samplerate)
+            g = gcd(SR, sep.samplerate)
+            for stem, carpeta in (('vocals', 'voces'), ('drums', 'percusion')):
+                x = stems[stem].mean(0).cpu().numpy()
+                x = sin_silencios(resample_poly(x, SR // g, sep.samplerate // g).astype(np.float32))
+                if len(x) > SR * 5:
+                    sf.write(os.path.join(a.salida, carpeta, name + '.wav'), x, SR)
+        except Exception as e:  # un archivo dañado no debe detener toda la noche
+            fallos.append(name)
+            print(f'  ERROR con {name}: {e}', flush=True)
+            if dev == 'cuda':
+                torch.cuda.empty_cache()
+    if fallos:
+        print(f'{len(fallos)} archivo(s) con error (se saltaron): ' + ', '.join(fallos))
     print('Listo. Revisa unas pistas a oído antes de entrenar.')
 
 
