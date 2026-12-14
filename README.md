@@ -33,6 +33,18 @@ No hace falta subir nada a un servidor. En la pestaña **Video**, el botón *Ele
 - Los enlaces de YouTube no se pueden analizar desde el navegador (la plataforma no da acceso al audio). Usa videos propios o descargados.
 - Mejores resultados: acordeón al frente, poco eco y fragmentos cortos (30 s – 2 min).
 
+### Limpieza y relleno de la melodía
+
+Con los detectores clásicos (no con la red neuronal, que ya se entrena para ignorar el canto) la melodía pasa por `js/pitch/refine.js`:
+
+1. **Quitar lo que no suena a acordeón.** Cada nota recibe una probabilidad de ser acordeón con un clasificador logístico pequeño (vibrato en cents, registro, claridad, estabilidad del tono y duración). Se unen las notas partidas y los saltos a armónicos (quinta o tercera de una nota que sigue sonando en el espectro) y se descartan las dudosas y las que se salen de la escala de la canción. La casilla *Limpieza* (suave, normal, fuerte) mueve el umbral.
+2. **Rellenar huecos (predicción).** Donde falta acordeón (normalmente tapado por la voz):
+   - se vuelve a escuchar el hueco con más sensibilidad;
+   - con el cromagrama (*chromagram*) del audio se buscan las repeticiones de la canción (estrofas y coros que vuelven) y se copia la misma parte de otra repetición, siempre que la nota tenga energía en el hueco;
+   - las notas descartadas que la repetición confirma se recuperan.
+
+Las notas predichas se ven en **morado con borde punteado** en la tablatura. Al tocar una, el editor permite *Confirmar*, cambiarla o borrarla. Es una propuesta: hay que comprobarla a oído.
+
 ## Ejecutar en local
 
 Los módulos ES necesitan servirse por HTTP (no abrir `index.html` con doble clic):
@@ -79,6 +91,7 @@ js/
     tracker.js     seguimiento de notas y análisis fuera de línea
     features.js    rasgos del modelo neuronal (iguales a ml/comun.py)
     neural.js      detector neuronal (onnxruntime-web) y decodificación
+    refine.js      limpieza (¿suena a acordeón?) y relleno de huecos por predicción
 sw.js, manifest    funciona sin conexión e instalable
 samples/           muestras del acordeón real (paquete exportado por la app)
 models/            modelo neuronal exportado (acordnet.onnx + acordnet.json)
@@ -88,6 +101,9 @@ tools/
   test-samples.mjs pruebas de la grabadora (detección, bucle, WAV, ZIP)
   test-neural.mjs  paridad del detector neuronal Python ↔ navegador
   eval-pitch.mjs   banco de pruebas del detector
+  test-refine.mjs  pruebas de la limpieza y el relleno de la melodía
+  eval-canciones.mjs  precisión de la melodía en canciones sintéticas (acordeón + voz + percusión)
+  banco/hacer_banco.py  genera esas canciones con las muestras reales
 docs/PLAN.md       plan, decisiones y pendientes
 ```
 
@@ -98,6 +114,12 @@ node tools/test-model.mjs                    # botones, afinaciones, teoría, te
 node tools/test-samples.mjs                  # grabadora: nota, octava, acordes, bucle, WAV, ZIP
 node tools/eval-pitch.mjs --algo salience    # precisión del detector con señales sintéticas
 node tools/eval-pitch.mjs --algo yin
+node tools/test-refine.mjs                   # limpieza y relleno de la melodía
+
+# Canciones sintéticas con voz y percusión (necesita numpy/scipy; ver ml/README.md)
+python tools/banco/hacer_banco.py /tmp/banco -n 12 --semilla 99
+node tools/eval-canciones.mjs /tmp/banco                 # con limpieza y relleno
+node tools/eval-canciones.mjs /tmp/banco --sin-refinar   # sin ellos, para comparar
 ```
 
 ## Sonido real y modelo neuronal
