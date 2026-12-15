@@ -93,6 +93,7 @@ js/
   player.js        reproductor con metrónomo de guacharaca y caja
   songview.js      panel de canción (reproducir, editar, exportar)
   library.js       Mis canciones (guardado local)
+  popover.js       paneles flotantes (ajustes, menús, editor de notas) y alturas que caben en la ventana
   pitch/           motor de detección de altura
     yin.js         YIN (una voz): detector del micrófono en Practicar
     tracker.js     seguimiento de notas en tiempo real (micrófono)

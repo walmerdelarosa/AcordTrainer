@@ -31,11 +31,13 @@ export function mountVideo(main, state) {
         <label class="btn">${icon('file')} Elegir video o audio<input type="file" accept="video/*,audio/*" hidden></label>
         <label>Título <input name="title" placeholder="Nombre de la canción"></label>
         <label>Compás <select name="meter"><option value="2/4">2/4 (paseo, son)</option><option value="6/8">6/8 (merengue, puya)</option></select></label>
+        <details class="pop"><summary class="chip">Opciones</summary><div>
+          <label class="chk"><input type="checkbox" name="rellenar" checked> Rellenar huecos (predicción)</label>
+          <p class="small muted">Donde falta acordeón (tapado por la voz), copia la misma parte de otra repetición de la canción. Las notas copiadas salen en otro color para comprobarlas a oído.</p>
+          <label class="sens" hidden>Sensibilidad <select name="sens"><option value="baja">Baja</option><option value="normal" selected>Normal</option><option value="alta">Alta</option></select></label>
+          <p class="small muted sens" hidden>Alta: más notas (también más equivocadas). Baja: menos, pero más seguras.</p>
+        </div></details>
         <button class="btn accent analyze" disabled>Analizar</button>
-      </div>
-      <div class="row-ctrls refine-ctrls">
-        <label class="chk" title="Donde falta acordeón (tapado por la voz), copia la misma parte de otra repetición de la canción. Las notas copiadas salen en otro color para comprobarlas a oído."><input type="checkbox" name="rellenar" checked> Rellenar huecos (predicción)</label>
-        <label class="sens" hidden title="Cuántas notas se atreve a marcar la red. Alta: más notas (también más equivocadas); Baja: menos, pero más seguras.">Sensibilidad <select name="sens"><option value="baja">Baja</option><option value="normal" selected>Normal</option><option value="alta">Alta</option></select></label>
       </div>
       <p class="status muted">Se procesa en tu dispositivo, no se sube a ningún lado. Sirve un video grabado con el celular. Los enlaces de YouTube no se pueden leer desde el navegador.</p>
       <div class="bar" hidden><div></div></div>
@@ -55,7 +57,7 @@ export function mountVideo(main, state) {
     cfg = c;
     if (!cfg) { q('.status').textContent = 'No se encontró el modelo de extracción (models/acordnet.json). Sin él no se puede analizar.'; return; }
     // La sensibilidad solo aparece si el modelo trae los tres juegos de umbrales
-    q('.sens').hidden = !cfg.umbrales_perfiles;
+    root.querySelectorAll('.sens').forEach((e) => { e.hidden = !cfg.umbrales_perfiles; });
     if (file) q('.analyze').disabled = false;
   });
 
@@ -138,6 +140,7 @@ export function mountVideo(main, state) {
       verifier?.destroy();
       const panel = mountSongPanel(q('.panel-host'), song, { state, video });
       verifier = await mountVerifier(q('.verify-host'), { video, samples, sampleRate: ANALYSIS_SR, song, panel, state, cents: fix.mel, centsBass: fix.lh });
+      root.classList.add('has-result'); // la explicación de arriba ya no hace falta
       q('.verify-host').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);

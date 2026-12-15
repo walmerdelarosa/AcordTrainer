@@ -82,12 +82,14 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, pa
           <option value="ext">Solo la extracción</option>
         </select></label>
         <label title="Volumen de la melodía extraída">Extracción <input type="range" name="vf-gain" min="0" max="1" step="0.05" value="${pref.get('gain', 0.6)}"></label>
-        <label class="check"><input type="checkbox" name="vf-bass" ${pref.get('bass', false) ? 'checked' : ''}> con bajos</label>
-        <label>Ventana <select name="vf-win"><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option></select></label>
-        <label class="check" title="Deja el video y el espectrograma fijos arriba mientras bajas por la partitura"><input type="checkbox" name="vf-pin" ${pref.get('pin', true) ? 'checked' : ''}> fijar arriba</label>
+        <details class="pop"><summary class="chip">Opciones</summary><div>
+          <label class="check"><input type="checkbox" name="vf-bass" ${pref.get('bass', false) ? 'checked' : ''}> Sonar también los bajos extraídos</label>
+          <label>Ventana del espectrograma <select name="vf-win"><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option></select></label>
+          <label class="check" title="Deja el video y el espectrograma fijos arriba mientras bajas por la partitura"><input type="checkbox" name="vf-pin" ${pref.get('pin', true) ? 'checked' : ''}> Fijar video y espectrograma arriba</label>
+        </div></details>
+        <details class="pop"><summary class="icon-q" title="Cómo leer el espectrograma" aria-label="Ayuda">?</summary><div class="vf-legend small">Fondo: lo que suena en el video (más claro = más fuerte). Encima: <span class="push-t">cerrando</span> · <span class="pull-t">abriendo</span> · <span class="pred-t">predicha</span>.<br>Toca una nota para editarla o el fondo para saltar a ese momento; la rueda del ratón mueve el tiempo.</div></details>
       </div>
       <div class="vf-roll"><canvas></canvas><div class="vf-msg muted small">Calculando el espectrograma…</div></div>
-      <div class="vf-legend muted small">Fondo: lo que suena en el video (más claro = más fuerte). Encima: <span class="push-t">cerrando</span> · <span class="pull-t">abriendo</span> · <span class="pred-t">predicha</span>. Toca una nota para editarla o el fondo para saltar a ese momento; la rueda del ratón mueve el tiempo.</div>
     </div>
   </section>`;
   const q = (s) => host.querySelector(s);
@@ -204,7 +206,8 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, pa
     const t = view.t0 + (x / view.W) * view.win;
     const m = LO - 0.5 + ((view.H - y) / view.H) * (HI - LO + 1);
     const i = song.notes.findIndex((n) => t >= n.t0 - 0.03 && t <= n.t1 + 0.03 && Math.abs(pitchOf(n) - m) <= 1.2);
-    if (i >= 0 && panel?.select) panel.select(i);
+    // el editor se abre junto al punto tocado del espectrograma
+    if (i >= 0 && panel?.select) panel.select(i, { left: e.clientX - 10, right: e.clientX + 10, top: e.clientY - 10, bottom: e.clientY + 10 });
     else video.currentTime = Math.max(0, Math.min(video.duration || t, t));
   });
   canvas.addEventListener('wheel', (e) => {

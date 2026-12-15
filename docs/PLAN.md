@@ -35,6 +35,15 @@ Creado por Walmer De la Rosa Guerrero.
 - Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir 3:2 a tempos extremos (≈180). El panel de canción tiene botones ×2, ÷2, ×1,5 y ÷1,5 para corregirlo.
 - Pendiente: notas simultáneas (terceras y sextas paralelas). La red ya las detecta; la app se queda con la voz aguda.
 
+## Todo a la vista (dic. 2026)
+
+Ajustes, menús y ayudas son paneles flotantes (`js/popover.js`, `<details class="pop">`): se abren junto a lo que los abrió, nunca empujan la página y en el celular salen como hoja desde abajo. Se cierran con Esc o tocando fuera.
+
+- El editor de notas flota junto a la nota tocada (en la tablatura o en el espectrograma). Atajos: ← → otra nota, ↑ ↓ semitono, Supr borra y Esc cierra.
+- En la canción, el tempo y el compás, las opciones de reproducción, las descargas y la leyenda de la tablatura van en paneles.
+- La partitura de Practicar y la de Mis canciones llegan justo al borde de la ventana.
+- Con las botoneras de los costados visibles (≥1180 px), las botoneras repetidas dentro de las tarjetas (ejercicios, grabadora, la que sigue la canción) se ocultan y las marcas se muestran en los costados.
+
 ## Sonido
 
 La app suena **solo con grabaciones del acordeón real**; el sintetizador se eliminó. La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) del acordeón del autor está en `samples/cinco-letras/` y se usa para entrenar; la página suena con `samples/cinco-letras-afinado/` y, con *Sonido: Mis grabaciones*, con las tomas del usuario. Un botón sin grabar suena con la grabación más cercana; si un tipo (pitos, bajos o acordes) no tiene ninguna, no suena y la app avisa.

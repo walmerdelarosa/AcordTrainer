@@ -10,6 +10,7 @@ import { createKeyboard } from './keyboard.js';
 import { playMidi } from './audio.js';
 import { icon } from './icons.js';
 import { ctrl } from './controller.js';
+import { placeFloating, fitHeight } from './popover.js';
 
 const pref = {
   get(k, d) { try { const v = localStorage.getItem('acordeon:play.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -33,40 +34,55 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
   <section class="song-panel">
     <div class="song-head">
       <input class="song-title" value="${esc(song.title)}" aria-label="Título de la canción">
-      <div class="song-meta">
-        <label>Compás <select name="meter">${Object.entries(METERS).map(([k, v]) => `<option value="${k}" ${k === song.meter ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
-        <label class="tempo">Tempo <input type="number" name="bpm" min="30" max="260" step="1" value="${Math.round(song.bpm)}"> <span class="muted">pulsos/min</span></label>
-        <span class="seg tiny" title="Corrige el tempo si quedó al doble o a la mitad">
-          <button class="btn ghost xs" data-k="0.5">÷2</button><button class="btn ghost xs" data-k="0.6667">÷1,5</button><button class="btn ghost xs" data-k="1.5">×1,5</button><button class="btn ghost xs" data-k="2">×2</button>
-        </span>
+      <div class="song-actions">
+        <button class="btn accent sm practice">${icon('mic')} Practicar</button>
+        <button class="btn ghost sm save">${icon('save')} Guardar</button>
+        <details class="pop" data-prefer="below"><summary class="btn ghost sm">Descargar</summary><div class="dl-list">
+          <button class="btn ghost sm xml">MusicXML <span class="muted small">MuseScore, Finale, Sibelius, Dorico, Guitar Pro</span></button>
+          <button class="btn ghost sm mid">MIDI <span class="muted small">cualquier programa o secuenciador</span></button>
+          <button class="btn ghost sm csv">CSV <span class="muted small">hoja de cálculo; sirve para entrenar</span></button>
+        </div></details>
+        <span class="save-msg muted small"></span>
       </div>
     </div>
     <p class="adapt-info small" hidden></p>
     <div class="transport">
       <button class="btn play">${icon('play')} Escuchar</button>
       <label>Velocidad <select name="speed"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="0.9">90 %</option><option value="1" selected>100 %</option></select></label>
-      <label>Compases <input type="number" name="from" min="1" value="1"> a <input type="number" name="to" min="1" value="${song.measures}"></label>
       <label class="check"><input type="checkbox" name="loop"> Repetir</label>
-      <label class="check"><input type="checkbox" name="melody" ${pref.get('melody', true) ? 'checked' : ''}> Melodía</label>
-      <label class="check"><input type="checkbox" name="bass" ${pref.get('bass', false) ? 'checked' : ''}> Bajos</label>
-      <label class="check"><input type="checkbox" name="metro" ${pref.get('metro', false) ? 'checked' : ''}> Compás (guacharaca)</label>
+      <details class="pop"><summary class="chip tempo-chip"></summary><div>
+        <h4>Tempo y compás</h4>
+        <label>Compás <select name="meter">${Object.entries(METERS).map(([k, v]) => `<option value="${k}" ${k === song.meter ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
+        <label class="tempo">Tempo <input type="number" name="bpm" min="30" max="260" step="1" value="${Math.round(song.bpm)}"> <span class="muted">pulsos/min</span></label>
+        <p class="small muted">Si el tempo quedó al doble o a la mitad:</p>
+        <span class="seg tiny">
+          <button class="btn ghost xs" data-k="0.5">÷2</button><button class="btn ghost xs" data-k="0.6667">÷1,5</button><button class="btn ghost xs" data-k="1.5">×1,5</button><button class="btn ghost xs" data-k="2">×2</button>
+        </span>
+      </div></details>
+      <details class="pop"><summary class="chip">Opciones</summary><div>
+        <h4>Qué suena</h4>
+        <label class="check"><input type="checkbox" name="melody" ${pref.get('melody', true) ? 'checked' : ''}> Melodía</label>
+        <label class="check"><input type="checkbox" name="bass" ${pref.get('bass', false) ? 'checked' : ''}> Bajos</label>
+        <label class="check"><input type="checkbox" name="metro" ${pref.get('metro', false) ? 'checked' : ''}> Compás (guacharaca)</label>
+        <h4>Tramo</h4>
+        <label>Compases <input type="number" name="from" min="1" value="1"> a <input type="number" name="to" min="1" value="${song.measures}"></label>
+        <h4>Vista</h4>
+        <label class="check"><input type="checkbox" name="followkb" ${pref.get('followkb', innerWidth < 1180) ? 'checked' : ''}> Botonera debajo de la partitura <span class="muted small">(con pantalla ancha ya la ves en los costados)</span></label>
+      </div></details>
+      <details class="pop"><summary class="icon-q" title="Cómo leer la tablatura" aria-label="Cómo leer la tablatura">?</summary><div class="score-legend small">Tablatura: <b>af / me / ad</b> = hilera de afuera, del medio y de adentro; el número es el botón (1 = arriba).<br>Fuelle: <span class="push-t">C cerrando</span> · <span class="pull-t">A abriendo</span>.<br>Bajos: <b>Sib</b> = bajo, <b>sib</b> = acorde; el número pequeño es el botón de bajo.<br>Toca una nota para editarla. Con el editor abierto: ← → otra nota, ↑ ↓ semitono, Supr borra, Esc cierra.</div></details>
     </div>
-    <div class="score-legend muted small">Tablatura: <b>af / me / ad</b> = hilera de afuera, del medio y de adentro; el número es el botón (1 = arriba). Fuelle: <span class="push-t">C cerrando</span> · <span class="pull-t">A abriendo</span>. Bajos: <b>Sib</b> = bajo, <b>sib</b> = acorde; el número pequeño es el botón de bajo. Toca una nota para editarla.</div>
     <div class="score-scroll"><div class="score-box"></div></div>
-    <div class="editor" hidden></div>
+    <div class="editor pop-panel" role="dialog" aria-label="Editar nota" hidden></div>
     <div class="follow-kb"></div>
-    <div class="actions">
-      <button class="btn accent practice">${icon('mic')} Practicar esta canción</button>
-      <button class="btn ghost save">${icon('save')} Guardar en Mis canciones</button>
-      <span class="dl">Descargar:
-        <button class="btn ghost sm xml" title="Para MuseScore, Finale, Sibelius, Dorico, Guitar Pro…">MusicXML</button>
-        <button class="btn ghost sm mid" title="Para cualquier programa o secuenciador">MIDI</button>
-        <button class="btn ghost sm csv">CSV</button></span>
-      <span class="save-msg muted"></span>
-    </div>
   </section>`;
   const q = (s) => root.querySelector(s);
   ['melody', 'bass', 'metro'].forEach((k) => { q(`[name=${k}]`).onchange = (e) => pref.set(k, e.target.checked); });
+  // Botonera debajo de la partitura: opcional (en pantallas anchas está en los costados)
+  const showFollow = () => root.classList.toggle('follow-on', q('[name=followkb]').checked);
+  q('[name=followkb]').onchange = (e) => { pref.set('followkb', e.target.checked); showFollow(); };
+  showFollow();
+  const chip = () => { q('.tempo-chip').textContent = `${METERS[song.meter].label} · ${Math.round(song.bpm)} pulsos/min`; };
+  chip();
   let score, selected = -1;
   const bassOnly = song.notes.length === 0;
   const followKb = createKeyboard(q('.follow-kb'), { tuning, mode: 'both', showBass: bassOnly, orientation: 'horizontal' });
@@ -94,7 +110,7 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
     if (next?.pos) marks.push({ btnId: next.pos.btn.id, dir: next.pos.dir, label: '›' });
     if (cur?.pos && tick < cur.tick + cur.dur + 0.5) marks.push({ btnId: cur.pos.btn.id, dir: cur.pos.dir, label: '●', active: true });
     followKb.mark(marks);
-    ctrl.mark(marks.filter((m) => m.active));
+    ctrl.mark(marks); // botoneras de los costados: la nota que suena y la que sigue
   }
 
   function draw() {
@@ -103,13 +119,31 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
     q('[name=to]').max = song.measures; q('[name=from]').max = song.measures;
   }
   draw();
+  // Sin video arriba, la partitura llega hasta el borde de la ventana (sin desplazar la página)
+  const unfit = !video && innerWidth >= 900 ? fitHeight(q('.score-scroll'), { min: 220 }) : null;
   let lastW = q('.score-box').clientWidth;
   const ro = new ResizeObserver(() => { const w = q('.score-box').clientWidth; if (Math.abs(w - lastW) > 40) { lastW = w; draw(); } });
   ro.observe(q('.score-box'));
 
   // ----- Edición -----
-  function select(i) {
+  let anchor = null;
+  function placeEditor() {
+    const ed = q('.editor');
+    if (ed.hidden) return;
+    let r = anchor;
+    const el = q(`.score-box .tabnote[data-i="${selected}"]`) || q(`.score-box [data-i="${selected}"]`);
+    if (!r && el) {
+      const b = el.getBoundingClientRect();
+      if (b.bottom > 0 && b.top < innerHeight && b.width) r = b;
+    }
+    // sin un punto visible: abajo y al centro
+    if (!r) r = { left: innerWidth / 2 - 200, right: innerWidth / 2 + 200, top: innerHeight - 12, bottom: innerHeight - 12 };
+    placeFloating(ed, r, { prefer: 'below' });
+  }
+  function closeEditor() { selected = -1; q('.editor').hidden = true; score.select(-1); }
+  function select(i, at = null) {
     selected = i;
+    anchor = at;
     score.select(i);
     const n = song.notes[i];
     if (!n) { q('.editor').hidden = true; return; }
@@ -119,7 +153,7 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
     const alts = positionsForMidi(tuning, n.midi);
     const ed = q('.editor');
     ed.hidden = false;
-    ed.innerHTML = `
+    ed.innerHTML = `<button class="btn ghost xs pop-close" data-a="close" aria-label="Cerrar (Esc)">✕</button>
       <b>Nota ${i + 1}:</b>${n.pred ? ` <span class="pred-t" title="No se oyó con claridad: se predijo ${n.pred === 'repeticion' ? 'copiando otra repetición de la frase' : 'volviendo a escuchar el hueco'}">predicha</span>` : ''} ${T.nameEs(sp)}${T.midiOctave(n.midi)} · compás ${Math.floor(n.tick / tpm) + 1}
       · ${n.pos ? `${ROWS.find((r) => r.id === n.pos.btn.row).label.toLowerCase()}, botón ${n.pos.btn.index}, <span class="${n.pos.dir}-t">${n.pos.dir === 'push' ? 'cerrando' : 'abriendo'}</span>` : 'sin botón'}
       <div class="row-ctrls">
@@ -129,10 +163,30 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
         ${n.pred ? '<button class="btn ghost sm" data-a="ok" title="La escuchaste y está bien: deja de marcarse como predicha">Confirmar</button>' : ''}
         <button class="btn ghost sm danger" data-a="del">Borrar</button>
         <button class="btn ghost sm" data-a="refinger" title="Recalcula botones y fuelle de toda la canción">Re-digitar todo</button>
-        <button class="btn ghost sm" data-a="close">Cerrar</button>
       </div>`;
     ed.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => edit(b.dataset.a));
+    placeEditor();
   }
+  // Atajos con el editor abierto
+  const onKey = (e) => {
+    if (q('.editor').hidden || selected < 0 || e.target.closest?.('input, select, textarea')) return;
+    const k = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down', Delete: 'del', Backspace: 'del', Escape: 'close' }[e.key];
+    if (!k) return;
+    e.preventDefault(); e.stopPropagation();
+    if (k === 'prev' || k === 'next') { const j = selected + (k === 'next' ? 1 : -1); if (song.notes[j]) select(j); return; }
+    edit(k);
+  };
+  addEventListener('keydown', onKey, true);
+  // Tocar fuera del editor (y fuera de las notas y del espectrograma) lo cierra
+  const onDown = (e) => {
+    const ed = q('.editor');
+    if (ed.hidden || ed.contains(e.target) || e.target.closest?.('[data-i], .vf-roll')) return;
+    closeEditor();
+  };
+  addEventListener('pointerdown', onDown, true);
+  const onScroll = (e) => { if (!e.target.closest?.('.editor')) { anchor = null; placeEditor(); } };
+  addEventListener('scroll', onScroll, true);
+  addEventListener('resize', placeEditor);
   function edit(a) {
     const n = song.notes[selected];
     if (!n) return;
@@ -155,10 +209,10 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
       if (!next || n.tick + n.dur < next.tick) n.dur += 1;
     } else if (a === 'del') { song.notes.splice(selected, 1); selected = Math.min(selected, song.notes.length - 1); }
     else if (a === 'refinger') refinger(song);
-    else if (a === 'close') { selected = -1; q('.editor').hidden = true; score.select(-1); return; }
+    else if (a === 'close') { closeEditor(); return; }
     dirty();
     draw();
-    if (selected >= 0 && a !== 'del') select(selected); else q('.editor').hidden = true;
+    if (selected >= 0 && song.notes[selected]) select(selected, anchor); else closeEditor();
   }
   function dirty() { q('.save-msg').textContent = 'Cambios sin guardar'; }
 
@@ -191,13 +245,13 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
   q('[name=bpm]').onchange = (e) => {
     const nb = +e.target.value;
     if (!(nb >= 30 && nb <= 260)) return;
-    song.bpm = nb; retime();
+    song.bpm = nb; retime(); chip();
   };
   root.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
     song.bpm = Math.round(song.bpm * +b.dataset.k * 10) / 10;
-    q('[name=bpm]').value = Math.round(song.bpm); retime();
+    q('[name=bpm]').value = Math.round(song.bpm); retime(); chip();
   });
-  q('[name=meter]').onchange = (e) => { song.meter = e.target.value; retime(); };
+  q('[name=meter]').onchange = (e) => { song.meter = e.target.value; retime(); chip(); };
   q('.song-title').onchange = (e) => { song.title = e.target.value.trim() || song.title; dirty(); };
 
   // ----- Reproducción -----
@@ -243,7 +297,11 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
   q('.mid').onclick = () => download(base() + '.mid', toMIDI(song), 'audio/midi');
   q('.csv').onclick = () => download(base() + '.csv', '﻿' + toCSV(song), 'text/csv;charset=utf-8');
 
-  state.cleanup.push(() => { player.stop(); ro.disconnect(); });
+  state.cleanup.push(() => {
+    player.stop(); ro.disconnect(); unfit?.();
+    removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onDown, true);
+    removeEventListener('scroll', onScroll, true); removeEventListener('resize', placeEditor);
+  });
   return { player, redraw: draw, song, select, selected: () => selected };
 }
 

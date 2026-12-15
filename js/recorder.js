@@ -12,6 +12,7 @@ import { processTake, midiName, pcName } from './sampleproc.js';
 import { putSample, listSamples, clearSamples } from './samplestore.js';
 import { wavEncode, zipStore } from './zip.js';
 import { icon } from './icons.js';
+import { ctrl } from './controller.js';
 
 const ROW_ES = { afuera: 'Hilera de afuera', medio: 'Hilera del medio', adentro: 'Hilera de adentro' };
 const DIR_ES = { push: 'cerrando', pull: 'abriendo' };
@@ -44,21 +45,16 @@ export function mountRecorder(main, state) {
   const root = document.createElement('section');
   root.className = 'rec-view';
   root.innerHTML = `
-    <header class="page-head">
+    <header class="page-head compact-head">
       <h1>Grabar mi acordeón</h1>
-      <p>Graba cada botón de tu acordeón <b>Cinco Letras</b> (cerrando y abriendo) y la app sonará con tu instrumento. La app comprueba cada nota, la recorta y prepara el sostenido para que puedas mantener el botón todo lo que quieras.</p>
-    </header>
-    <div class="card">
-      <div class="row-ctrls">
-        <span class="src-info"></span>
-      </div>
-      <details><summary><b>Cómo grabar bien</b></summary><ul class="small">
+      <details class="pop"><summary class="chip">Cómo grabar bien</summary><ul class="small">
         <li>Lugar silencioso, sin ventilador ni televisor. Micrófono (o celular) a unos 30 cm del teclado, siempre en el mismo sitio.</li>
         <li>Presiona <b>Grabar</b> (o Enter), toca el botón y <b>sostenlo hasta que se llene la barra</b> (unos 3 s), con presión de fuelle pareja y moderada.</li>
         <li>Primero van todos los pitos cerrando, luego abriendo, y al final los bajos. Usa el botón de aire para recuperar fuelle entre notas.</li>
         <li>Si la app dice que la nota suena en otra octava, no es un error: guárdala igual. Ese dato sirve para corregir el mapa de botones.</li>
       </ul></details>
-    </div>
+      <p class="rec-intro small">Graba cada botón de tu <b>Cinco Letras</b>, cerrando y abriendo: la app comprueba la nota, la recorta y prepara el sostenido. <span class="src-info muted"></span></p>
+    </header>
     <div class="card rec-current">
       <p class="kicker rec-group"></p>
       <h2 class="rec-label"></h2>
@@ -74,21 +70,24 @@ export function mountRecorder(main, state) {
       <div class="bar rec-bar"><div></div></div>
       <p class="rec-msg muted" aria-live="polite">Listo para grabar.</p>
       <div class="rec-actions" hidden><button class="btn sm rec-keep">Guardar de todos modos</button></div>
-      <div class="kb-wrap rec-kb"></div>
+      <div class="kb-wrap rec-kb kb-dup-both"></div>
     </div>
     <div class="card">
-      <h3>Progreso <span class="rec-count muted"></span></h3>
+      <div class="rec-prog-head">
+        <h3>Progreso <span class="rec-count muted"></span></h3>
+        <span class="row-ctrls">
+          <details class="pop rec-report-pop" hidden><summary class="chip">Lo que tu acordeón dice del mapa</summary><div class="rec-report"></div></details>
+          <details class="pop"><summary class="chip">Paquete</summary><div>
+            <p class="small">Las grabaciones quedan en este navegador. Descarga el paquete para guardarlas fuera, pasarlas a otro dispositivo o entrenar el modelo de extracción.</p>
+            <div class="row-ctrls">
+              <button class="btn sm rec-export">${icon('file')} Descargar paquete (.zip)</button>
+              <button class="btn ghost sm danger rec-clear">${icon('trash')} Borrar mis grabaciones</button>
+            </div>
+          </div></details>
+        </span>
+      </div>
       <div class="rec-grid"></div>
       <p class="legend small"><span class="dot ok"></span> guardada <span class="dot oct"></span> otra octava o aviso <span class="dot bad"></span> regrabar o nota distinta</p>
-    </div>
-    <div class="card">
-      <h3>Paquete de muestras</h3>
-      <p>Las grabaciones quedan en este navegador. Descarga el paquete para guardarlas fuera del navegador, pasarlas a otro dispositivo o entrenar el modelo de extracción.</p>
-      <div class="row-ctrls">
-        <button class="btn rec-export">${icon('file')} Descargar paquete (.zip)</button>
-        <button class="btn ghost danger rec-clear">${icon('trash')} Borrar mis grabaciones</button>
-      </div>
-      <div class="rec-report"></div>
     </div>`;
   main.append(root);
   const q = (s) => root.querySelector(s);
@@ -121,6 +120,7 @@ export function mountRecorder(main, state) {
     q('.rec-msg').textContent = st === 'local' ? describe(it, r) : 'Listo para grabar.';
     q('.rec-play').disabled = q('.rec-hold').disabled = st !== 'local';
     kb.mark([{ btnId: it.btnId, dir: it.dir, label: '●', active: true }]);
+    ctrl.mark([{ btnId: it.btnId, dir: it.dir, label: '●', active: true }]); // botoneras de los costados
     root.querySelectorAll('.rec-grid button').forEach((b) => b.classList.toggle('cur', b.dataset.id === it.id));
   }
 
@@ -153,6 +153,7 @@ export function mountRecorder(main, state) {
     const oct = plan.filter((p) => recs.get(p.id)?.verdict === 'octava');
     const bad = plan.filter((p) => recs.get(p.id)?.verdict === 'distinta');
     const chords = plan.filter((p) => p.kind === 'acorde' && recs.get(p.id));
+    q('.rec-report-pop').hidden = !oct.length && !bad.length && !chords.length;
     if (!oct.length && !bad.length && !chords.length) { q('.rec-report').innerHTML = ''; return; }
     const row = (p) => `<tr><td>${esc(p.label)} · ${DIR_ES[p.dir]}</td><td>${esc(p.expect)}</td><td><b>${esc(recs.get(p.id).measured?.name ?? '?')}</b></td></tr>`;
     q('.rec-report').innerHTML = `<h4>Lo que tu acordeón dice del mapa de la app</h4>

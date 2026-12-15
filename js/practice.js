@@ -9,6 +9,7 @@ import { createDetector, NoteTracker } from './pitch/tracker.js';
 import { freqToMidiFloat } from './pitch/yin.js';
 import { playMidi } from './audio.js';
 import { renderScore } from './notation.js';
+import { fitHeight } from './popover.js';
 import { SongPlayer } from './player.js';
 import { METERS, ticksPerMeasure } from './rhythm.js';
 import { listSongs, getSong } from './library.js';
@@ -97,8 +98,7 @@ export function mountPractice(main, state, F) {
       <div class="goal">
         <label>Meta <select name="goal">${GOALS.map((g) => `<option value="${g.id}">${g.label}</option>`).join('')}</select></label>
         <div class="goal-bar" aria-hidden="true"><i></i></div><span class="goal-txt muted small"></span>
-      </div>
-      <details class="settings"><summary>Ajustes de la práctica</summary>
+        <details class="settings pop"><summary class="chip">Ajustes de la práctica</summary>
         <div class="settings-grid">
           <label>Fuelle <select name="bellows"><option value="hold">Mantener = abrir</option><option value="toggle">Cada toque cambia</option></select></label>
           <label>Gracia al mover el fuelle <input type="range" name="grace" min="0" max="400" step="25"> <output class="grace-v"></output></label>
@@ -110,12 +110,14 @@ export function mountPractice(main, state, F) {
           <label class="check mic-only"><input type="checkbox" name="octave" checked> Aceptar la nota en cualquier octava</label>
         </div>
       </details>
+      </div>
+
       ${song ? '<div class="score-scroll practice-score"><div class="score-box"></div></div>' : '<ol class="chips ex-chips"></ol>'}
       <div class="round-log muted small" aria-live="polite"></div>
     </div>
     <section class="wu-info">
       ${ex?.warmup ? `<p class="wu-how"><b>${esc(ex.title)}.</b> ${esc(ex.how)} <span class="muted small">${esc(ex.book)} · <a href="${ex.video}" target="_blank" rel="noopener">video del ejercicio</a></span></p>` : '<p class="muted small">Más ejercicios en <a href="#/explorar">Explorar</a>; tus canciones en <a href="#/canciones">Canciones</a>.</p>'}
-      <details class="finger-guide" ${ex?.warmup && !store.get('guide.seen', false) ? 'open' : ''}><summary>Cómo poner los dedos</summary>
+      <details class="finger-guide pop" ${ex?.warmup && !store.get('guide.seen', false) ? 'open' : ''}><summary class="chip">Cómo poner los dedos</summary>
         <div class="fg-body">
           <svg class="hand" viewBox="0 -16 120 146" aria-hidden="true">
             <path d="M28 128 L28 78 Q18 70 8 56 Q4 48 12 46 Q20 46 30 60 L32 62 L32 26 Q32 18 39 18 Q46 18 46 26 L46 52 L48 12 Q48 4 55 4 Q62 4 62 12 L62 52 L64 16 Q64 8 71 8 Q78 8 78 16 L78 56 L80 30 Q80 22 87 22 Q94 22 94 30 L94 84 Q94 110 80 128 Z" />
@@ -141,6 +143,9 @@ export function mountPractice(main, state, F) {
     <div class="goal-done" hidden></div>`;
   main.append(root);
   document.body.classList.add('page-practice');
+  // La partitura llega hasta el borde de la ventana (en escritorio, sin desplazar la página)
+  const scoreEl = root.querySelector?.('.practice-score');
+  const unfit = scoreEl && innerWidth >= 900 ? fitHeight(scoreEl, { min: 180 }) : null;
   const q = (s) => root.querySelector(s);
 
   q('[name=source]').onchange = (e) => {
@@ -571,6 +576,7 @@ export function mountPractice(main, state, F) {
     removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll);
     ctrl.setView(null);
     document.body.classList.remove('page-practice');
+    unfit?.();
   });
 }
 

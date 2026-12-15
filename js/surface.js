@@ -12,7 +12,7 @@ export function createSurface(root, { tuning, onNote, compact = false, big = fal
           <button data-o="horizontal" class="btn ghost sm">Como teclado de PC</button>
           <button data-o="vertical" class="btn ghost sm">Como el acordeón</button>
         </div>
-        <details class="kb-opts"><summary>Opciones del teclado</summary><div class="kb-opts-panel">
+        <details class="kb-opts pop"><summary class="chip">Opciones del teclado</summary><div class="kb-opts-panel">
           <label>Distribución <select name="layout">${Object.entries(LAYOUTS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></label>
           <label class="check"><input type="checkbox" name="hints"> Mostrar teclas</label>
           <label>Teclado del PC <select name="rot">

@@ -14,6 +14,7 @@ import { ctrl } from './controller.js';
 import { mountRails } from './rails.js';
 import { mountRecorder } from './recorder.js';
 import { sampler, SOURCES } from './sampler.js';
+import { initPopovers, closePopovers } from './popover.js';
 
 // ---------- Estado persistente (best effort) ----------
 const store = {
@@ -58,21 +59,26 @@ export function exerciseCard(ex, { compact = false } = {}) {
       <label class="bpm">Tempo <input type="range" min="40" max="160" value="80"> <span>80</span></label>
       <button class="btn ghost practice">${icon('mic')} Practicar</button>
     </div>
-    <div class="kb-wrap"></div>
+    <div class="kb-wrap kb-dup-treble"></div>
     <p class="legend"><span class="dot push"></span> cerrando <span class="dot pull"></span> abriendo · los números son el orden</p>
   </section>`);
   const kb = createKeyboard($('.kb-wrap', card), { tuning: state.tuning, mode: 'both', showBass: false,
     onPress: (b, dir) => playMidi(b[dir], 0.4) });
   kb.mark(marksFor(ex));
+  // Con las botoneras de los costados visibles, el recorrido se marca ahí (la de la tarjeta se oculta)
+  const toRails = () => ctrl.mark(marksFor(ex));
+  toRails();
+  card.addEventListener('pointerenter', () => { if (!stop) toRails(); });
+  card.addEventListener('focusin', () => { if (!stop) toRails(); });
   const bpm = $('.bpm input', card);
   bpm.oninput = () => { $('.bpm span', card).textContent = bpm.value; };
   let stop = null;
   $('.play', card).onclick = () => {
-    if (stop) { stop(); stop = null; kb.mark(marksFor(ex)); $('.play', card).innerHTML = `${icon('play')} Escuchar`; return; }
+    if (stop) { stop(); stop = null; kb.mark(marksFor(ex)); toRails(); $('.play', card).innerHTML = `${icon('play')} Escuchar`; return; }
     $('.play', card).innerHTML = `${icon('stop')} Detener`;
     stop = playSequence(ex.midis, { bpm: +bpm.value,
       onStep: (i) => { kb.mark(marksFor(ex, i)); const p = ex.positions[i]; ctrl.mark(p ? [{ btnId: p.btn.id, dir: p.dir, label: '●', active: true }] : []); },
-      onEnd: () => { stop = null; kb.mark(marksFor(ex)); ctrl.mark([]); $('.play', card).innerHTML = `${icon('play')} Escuchar`; } });
+      onEnd: () => { stop = null; kb.mark(marksFor(ex)); toRails(); $('.play', card).innerHTML = `${icon('play')} Escuchar`; } });
   };
   $('.practice', card).onclick = () => { state.exercise = ex; state.song = null; state.warmup = null; location.hash = '#/practicar'; };
   return card;
@@ -221,9 +227,9 @@ function viewExplore(main) {
 }
 
 function viewKeyboard(main) {
-  main.append(h(`<header class="page-head"><h1>La botonera</h1>
-    <p>Toca con el mouse, con el dedo o con el <b>teclado del computador</b>: cada fila de letras es una hilera y la barra espaciadora es el fuelle. Mantén un botón y cambia el fuelle para oír cómo cambia la nota.</p>
-    <div class="row-ctrls"><a class="btn ghost sm" href="#/grabar">${icon('mic')} Grabar mi acordeón</a> <span class="muted small snd-info"></span></div></header>`));
+  main.append(h(`<header class="page-head compact-head"><h1>La botonera</h1>
+    <details class="pop"><summary class="icon-q" title="Cómo se toca" aria-label="Cómo se toca">?</summary><div><p>Toca con el mouse, con el dedo o con el <b>teclado del computador</b>: cada fila de letras es una hilera y la barra espaciadora es el fuelle. Mantén un botón y cambia el fuelle para oír cómo cambia la nota.</p></div></details>
+    <a class="btn ghost sm" href="#/grabar">${icon('mic')} Grabar mi acordeón</a> <span class="muted small snd-info"></span></header>`));
   const info = $('.snd-info', main);
   const showInfo = () => { info.textContent = sampler.loaded && !sampler.count ? 'Todavía no hay sonido: graba tu acordeón para que los botones suenen.' : ''; };
   showInfo();
@@ -297,6 +303,7 @@ const ROUTES = [
 const exerciseFactory = { scaleExercise, chordExercise, intervalExercise, rowTonic };
 
 function route() {
+  closePopovers();
   state.cleanup.forEach((fn) => { try { fn(); } catch { /* */ } });
   state.cleanup = [];
   ctrl.mark([]);
@@ -334,6 +341,7 @@ document.addEventListener('pointerdown', () => audioCtx(), { once: true });
 ctrl.init(state.tuning);
 mountRails();
 renderSoundSelect();
+initPopovers();
 route();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => { /* sin modo sin conexión */ });

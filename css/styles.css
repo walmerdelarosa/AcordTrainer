@@ -239,6 +239,8 @@ video { width: 100%; max-height: 52vh; background: #000; border-radius: 8px; bor
 .practice-score { max-height: 46vh; margin-top: .6rem; }
 .score-box { min-width: 320px; }
 .editor { background: #fff6d6; border: 2px solid var(--negro); border-radius: 6px; padding: .6rem .8rem; margin: .7rem 0; }
+.editor.floating { margin: 0; max-width: min(560px, calc(100vw - 16px)); background: #fff6d6; }
+.editor .row-ctrls { margin-top: .4rem; }
 .follow-kb { margin: .6rem 0; }
 .follow-kb .kb { max-width: 520px; min-width: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .8rem; }
@@ -483,3 +485,69 @@ body.page-practice .rail-fab, body.page-practice .rail-sheet { display: none !im
   .vf-pinned { position: static; }
 }
 .adapt-info { margin: .3em 0 .6em; } .adapt-info .btn { margin-left: .4em; }
+
+/* ---------- Paneles flotantes (js/popover.js) ---------- */
+details.pop { display: inline-block; position: relative; }
+details.pop > summary { list-style: none; cursor: pointer; user-select: none; }
+details.pop > summary::-webkit-details-marker { display: none; }
+details.pop > summary.btn::after, details.pop > summary.chip::after { content: "▾"; margin-left: .35em; font-size: .8em; }
+details.pop[open] > summary { background: var(--amarillo); color: var(--negro); }
+.pop-panel.floating { position: fixed; z-index: 60; width: max-content; max-width: min(440px, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
+  background: var(--papel); color: var(--ink); border: 2px solid var(--negro); border-radius: 8px; box-shadow: 4px 4px 0 var(--negro); padding: .7rem .9rem .8rem; font-size: .95rem; text-align: left; font-weight: 400; }
+.pop-panel.floating.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; max-height: 72vh; border-radius: 14px 14px 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+.pop-panel .pop-close { float: right; margin: -.2rem -.3rem .2rem .6rem; }
+.pop-panel label { display: flex; gap: .4rem; align-items: center; margin: .3rem 0; }
+.pop-panel .row-ctrls { margin: .3rem 0; }
+.pop-panel h4 { margin: .1rem 0 .4rem; font-size: .95rem; }
+.chip { display: inline-flex; align-items: center; gap: .3rem; border: 2px solid var(--negro); border-radius: 999px; padding: .2rem .7rem; font-weight: 600; font-size: .88rem; background: var(--papel); min-height: 36px; }
+.icon-q { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--negro); font-weight: 800; background: var(--papel); }
+
+/* Panel de canción compacto */
+.song-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+.song-head .song-title { flex: 1 1 260px; min-width: 0; }
+.song-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.dl-list { display: flex; flex-direction: column; gap: .35rem; }
+.dl-list .btn { justify-content: flex-start; text-align: left; display: flex; flex-direction: column; align-items: flex-start; }
+.song-panel .follow-kb { display: none; }
+.song-panel.follow-on .follow-kb { display: block; }
+/* Botoneras repetidas: con los costados visibles se usan esos (las marcas se envían ahí) */
+@media (min-width: 1180px) {
+  body.rail-left-on .kb-dup-treble, body.rail-left-on.rail-right-on .kb-dup-both { display: none; }
+}
+.rec-prog-head { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; justify-content: space-between; } .rec-prog-head h3 { margin: 0; }
+.video-view.has-result .page-head p { display: none; }
+.video-view.has-result .page-head h1 { font-size: 1.4rem; margin: 0 0 .3rem; }
+.video-view.has-result > .card { padding-top: .6rem; padding-bottom: .6rem; }
+/* Práctica compacta: todo a la vista en un portátil */
+.practice input[type=number] { width: 4.2em; }
+.practice .goal { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; }
+.practice .goal .goal-bar { flex: 1 1 120px; }
+@media (min-width: 900px) {
+  .practice .page-head h1 { font-size: 1.6rem; margin: 0 0 .4rem; }
+  .practice .page-head { margin: 0 0 .6rem; }
+  .practice .practice-card { padding-top: .7rem; padding-bottom: .7rem; }
+  .practice .practice-card > .row-ctrls { gap: .4rem .6rem; }
+  .practice .big-note { font-size: clamp(2.2rem, 5vw, 3.6rem); }
+}
+.compact-head { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; }
+.compact-head h1 { margin: 0; }
+@media (min-width: 900px) { .compact-head h1 { font-size: 1.8rem; } }
+details.pop[hidden] { display: none; }
+.compact-head .rec-intro { flex: 1 1 100%; margin: 0; max-width: 90ch; }
+@media (min-width: 900px) {
+  .practice .target-row { align-items: center; margin: .3rem 0; }
+  .practice .stats b { font-size: 1.35rem; }
+  .practice .big-note { font-size: 2.6rem; }
+}
+@media (min-width: 900px) {
+  .practice .target-row { grid-template-columns: minmax(0, 1fr) auto; gap: .3rem 1rem; }
+  .practice .target-row .feedback { grid-column: 1 / -1; order: 5; min-height: 1.3em; font-size: 1.1rem; }
+  .practice .target-row .heard { order: 4; }
+  .practice .stats { flex-wrap: nowrap; }
+}
+.practice .goal { margin: .2rem 0 .4rem; }
+.practice .goal .settings { margin: 0; }
+.practice .goal .goal-bar { flex: 1 1 80px; min-width: 60px; }
+.practice .target .big-note { margin: 0; }
+.song-actions .btn { width: auto; flex: 0 0 auto; }
+.song-actions .btn.practice, .card .btn.practice { display: inline-flex; }
