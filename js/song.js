@@ -300,15 +300,21 @@ export function toMIDI(song) {
 export function toCSV(song) {
   const tuning = TUNING;
   const tpm = ticksPerMeasure(song.meter), tpb = METERS[song.meter].ticksPerBeat;
-  const rows = [['mano', 'compas', 'pulso', 'tick', 'duracion_ticks', 'inicio_s', 'nota', 'cifrado', 'tipo', 'hilera_o_columna', 'boton', 'fuelle']];
+  // Las tres últimas columnas son lo que suena en la grabación (antes de transportar y sin la
+  // rejilla del compás): las lee ml/comun.py → leer_csv_app() para validar con canciones reales.
+  const rows = [['mano', 'compas', 'pulso', 'tick', 'duracion_ticks', 'inicio_s', 'nota', 'cifrado', 'tipo', 'hilera_o_columna', 'boton', 'fuelle', 'inicio_grabacion_s', 'fin_grabacion_s', 'cifrado_grabacion']];
   const pos = (tick) => [Math.floor(tick / tpm) + 1, (Math.floor((tick % tpm) / tpb) + 1) + ((tick % tpb) ? `+${tick % tpb}/${tpb}` : '')];
   song.notes.forEach((n) => {
     const sp = T.spellPc(T.midiToPc(n.midi), tuning.pref);
-    rows.push(['derecha', ...pos(n.tick), n.tick, n.dur, tickToSec(n.tick, song).toFixed(3), T.nameEs(sp) + T.midiOctave(n.midi), T.nameEn(sp) + T.midiOctave(n.midi), 'nota', n.pos?.btn.row ?? '', n.pos?.btn.index ?? '', n.pos ? (n.pos.dir === 'push' ? 'cerrando' : 'abriendo') : '']);
+    const src = n.src ?? n.midi, ss = T.spellPc(T.midiToPc(src), tuning.pref);
+    rows.push(['derecha', ...pos(n.tick), n.tick, n.dur, tickToSec(n.tick, song).toFixed(3), T.nameEs(sp) + T.midiOctave(n.midi), T.nameEn(sp) + T.midiOctave(n.midi), 'nota', n.pos?.btn.row ?? '', n.pos?.btn.index ?? '', n.pos ? (n.pos.dir === 'push' ? 'cerrando' : 'abriendo') : '',
+      n.t0 != null ? n.t0.toFixed(3) : '', n.t1 != null ? n.t1.toFixed(3) : '', T.nameEn(ss) + T.midiOctave(src)]);
   });
   song.bass.forEach((b) => {
     const sp = T.spellPc(b.pc, tuning.pref);
-    rows.push(['izquierda', ...pos(b.tick), b.tick, b.dur, tickToSec(b.tick, song).toFixed(3), T.nameEs(sp), T.nameEn(sp) + (b.quality === 'menor' ? 'm' : ''), b.kind, b.pos ? (b.pos.btn.col === 0 ? 'afuera' : 'adentro') : '', b.pos ? bassNumber(b.pos.btn) : '', b.pos ? (b.pos.dir === 'push' ? 'cerrando' : 'abriendo') : '']);
+    const ss = T.spellPc(b.srcPc ?? b.pc, tuning.pref);
+    rows.push(['izquierda', ...pos(b.tick), b.tick, b.dur, tickToSec(b.tick, song).toFixed(3), T.nameEs(sp), T.nameEn(sp) + (b.quality === 'menor' ? 'm' : ''), b.kind, b.pos ? (b.pos.btn.col === 0 ? 'afuera' : 'adentro') : '', b.pos ? bassNumber(b.pos.btn) : '', b.pos ? (b.pos.dir === 'push' ? 'cerrando' : 'abriendo') : '',
+      b.t0 != null ? b.t0.toFixed(3) : '', b.t1 != null ? b.t1.toFixed(3) : '', T.nameEn(ss) + (b.quality === 'menor' ? 'm' : '')]);
   });
   rows.splice(1, 0, [`# ${song.title} | ${tuning.name} | ${song.meter} | ${Math.round(song.bpm)} pulsos/min`]);
   return rows.map((r) => r.join(',')).join('\n');

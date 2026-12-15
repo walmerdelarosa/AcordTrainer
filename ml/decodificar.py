@@ -5,7 +5,8 @@ import numpy as np
 from comun import FRAME_SEC, LH_CLASSES, MEL_LO
 
 UMBRALES = {'onset': 0.5, 'frame': 0.3, 'frame_solo': 0.7, 'lh': 0.5, 'lh_clase': 0.3}
-MIN_FRAMES = 5      # 58 ms
+MIN_FRAMES = 5      # 58 ms (u['min_frames'] lo cambia: el perfil alta usa 3 = 35 ms, para adornos rápidos)
+PERFIL_MIN_FRAMES = {'alta': 3}
 GAP_FRAMES = 2
 LH_GAP = 8          # 93 ms entre golpes de la mano izquierda
 LH_WIN = 6
@@ -20,6 +21,7 @@ def _peak(v, k, r=1):
 def notas(frame, onset, u=UMBRALES):
     """→ lista de (inicio_s, fin_s, midi, confianza)."""
     T, N = frame.shape
+    MIN = u.get('min_frames', MIN_FRAMES)
     out = []
     covered = np.zeros_like(frame, dtype=bool)
     for n in range(N):
@@ -29,14 +31,14 @@ def notas(frame, onset, u=UMBRALES):
             if o[k] >= u['onset'] and _peak(o, k):
                 s, e, gap = k, k + 1, 0
                 while e < T:
-                    if e - s >= MIN_FRAMES and o[e] >= u['onset'] and _peak(o, e):
+                    if e - s >= MIN and o[e] >= u['onset'] and _peak(o, e):
                         break
                     gap = 0 if f[e] >= u['frame'] else gap + 1
                     if gap > GAP_FRAMES:
                         break
                     e += 1
                 end = e - gap
-                if end - s >= MIN_FRAMES:
+                if end - s >= MIN:
                     out.append((s * FRAME_SEC, end * FRAME_SEC, MEL_LO + n, float(f[s:end].mean())))
                     covered[s:end, n] = True
                 k = max(e, k + 1)
@@ -49,13 +51,21 @@ def notas(frame, onset, u=UMBRALES):
                 e = k
                 while e < T and f[e] >= u['frame'] and not covered[e, n]:
                     e += 1
-                if e - k >= 2 * MIN_FRAMES:
+                if e - k >= 2 * MIN:
                     out.append((k * FRAME_SEC, e * FRAME_SEC, MEL_LO + n, float(f[k:e].mean())))
                 k = e + 1
                 continue
             k += 1
     out.sort()
     return out
+
+
+def umbrales_de(ck, perfil=None):
+    """Umbrales de un checkpoint para un perfil de sensibilidad (como el selector de la app)."""
+    u = dict((ck.get('perfiles') or {}).get(perfil) or ck.get('umbrales') or UMBRALES)
+    if perfil in PERFIL_MIN_FRAMES:
+        u.setdefault('min_frames', PERFIL_MIN_FRAMES[perfil])
+    return u
 
 
 def mano_izquierda(lh, lho, u=UMBRALES):

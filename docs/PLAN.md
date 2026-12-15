@@ -33,6 +33,9 @@ Creado por Walmer De la Rosa Guerrero.
 - **Practicar con el micrófono** usa YIN en tiempo real (`js/pitch/yin.js` + `tracker.js`): es más estable que el espectral con micrófonos distintos.
 - La afinación de la grabación se corrige siempre (`js/pitch/tuning.js`).
 - Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir 3:2 a tempos extremos (≈180). El panel de canción tiene botones ×2, ÷2, ×1,5 y ÷1,5 para corregirlo.
+- **Máscara del acordeón** (dic. 2026): con el transporte estimado (`adapt.js`), las alturas y bajos que el acordeón de la grabación no tiene ceden su probabilidad a la vecina que sí existe y quedan en cero; se aplica si el transporte explica ≥ 60 % de las notas.
+- **Duración mínima por perfil**: Alta = 3 cuadros (35 ms); Normal y Baja = 5 (58 ms). Igual en `ml/decodificar.py` (`umbrales_de`) y en `models/acordnet.json`.
+- **CSV para validar**: columnas `inicio_grabacion_s`, `fin_grabacion_s` y `cifrado_grabacion` (lo que suena, sin transportar ni cuantizar); `leer_csv_app` las prefiere.
 - Pendiente: notas simultáneas (terceras y sextas paralelas). La red ya las detecta; la app se queda con la voz aguda.
 
 ## Todo a la vista (dic. 2026)

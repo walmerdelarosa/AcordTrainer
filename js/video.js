@@ -32,6 +32,8 @@ export function mountVideo(main, state) {
         <label>Título <input name="title" placeholder="Nombre de la canción"></label>
         <label>Compás <select name="meter"><option value="2/4">2/4 (paseo, son)</option><option value="6/8">6/8 (merengue, puya)</option></select></label>
         <details class="pop"><summary class="chip">Opciones</summary><div>
+          <label class="chk"><input type="checkbox" name="mascara" checked> Solo notas que existen en el acordeón</label>
+          <p class="small muted">Quita las alturas y los bajos que el acordeón de la grabación no tiene (casi siempre son la voz o notas corridas un semitono). Desactívalo si faltan notas que sí suenan.</p>
           <label class="chk"><input type="checkbox" name="rellenar" checked> Rellenar huecos (predicción)</label>
           <p class="small muted">Donde falta acordeón (tapado por la voz), copia la misma parte de otra repetición de la canción. Las notas copiadas salen en otro color para comprobarlas a oído.</p>
           <label class="sens" hidden>Sensibilidad <select name="sens"><option value="baja">Baja</option><option value="normal" selected>Normal</option><option value="alta">Alta</option></select></label>
@@ -117,14 +119,16 @@ export function mountVideo(main, state) {
       setP(0.08, 'Cargando el modelo y escuchando melodía y bajos… (la primera vez descarga unos 15 MB)');
       const perfil = q('[name=sens]').value;
       const two = Math.abs(fix.mel - fix.lh) >= MIN_CORRECT; // cada mano con su afinación: dos pasadas
-      let { notes: raw, bass } = await analyzeNeural(audio, ANALYSIS_SR, { perfil, onProgress: (p) => setP(0.08 + p * (two ? 0.44 : 0.87)) });
+      const instrument = q('[name=mascara]').checked;
+      let { notes: raw, bass, mask } = await analyzeNeural(audio, ANALYSIS_SR, { perfil, instrument, onProgress: (p) => setP(0.08 + p * (two ? 0.44 : 0.87)) });
       if (two) {
         setP(0.52, 'Escuchando los bajos con su propia afinación…');
-        ({ bass } = await analyzeNeural(fix.lh ? resampleSpeed(samples, speedLh) : samples, ANALYSIS_SR, { perfil, onProgress: (p) => setP(0.52 + p * 0.43) }));
+        ({ bass } = await analyzeNeural(fix.lh ? resampleSpeed(samples, speedLh) : samples, ANALYSIS_SR, { perfil, instrument, onProgress: (p) => setP(0.52 + p * 0.43) }));
       }
       setP(0.96, 'Calculando tempo y tablatura…');
       let melody = cleanNotes(raw); // alturas tal como se oyen: songFromAnalysis las adapta al Cinco Letras
-      let resumen = '';
+      let resumen = !instrument || !mask ? '' : mask.apply ? ' Se dejaron solo las notas que existen en el acordeón de la grabación.'
+        : ' No se aplicó la máscara del acordeón: la canción no encaja bien con ningún transporte (puede ser otro instrumento).';
       if (q('[name=rellenar]').checked) {
         setP(0.97, 'Rellenando huecos por repetición…');
         const r = fillGaps(melody, { samples: audio, sampleRate: ANALYSIS_SR });

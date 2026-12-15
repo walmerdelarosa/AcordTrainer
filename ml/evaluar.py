@@ -18,7 +18,7 @@ import torch
 
 from afinacion import correcciones_con_red, remuestrear, velocidad
 from comun import SR, cargar_audio, features
-from decodificar import UMBRALES, f1_bajos, f1_notas, mano_izquierda, notas
+from decodificar import UMBRALES, f1_bajos, f1_notas, mano_izquierda, notas, umbrales_de
 from entrenar import TOL_REAL, cargar_reales, predecir
 from modelo import AcordNet
 
@@ -41,9 +41,7 @@ def main():
     ck = torch.load(a.checkpoint, map_location='cpu')
     net = AcordNet(ck['ancho'])
     net.load_state_dict(ck['modelo'])
-    u = ck.get('umbrales', UMBRALES)
-    if a.sensibilidad and ck.get('perfiles'):
-        u = ck['perfiles'][a.sensibilidad]
+    u = umbrales_de(ck, a.sensibilidad)
 
     if a.reales:
         filas = []

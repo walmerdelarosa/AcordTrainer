@@ -13,7 +13,7 @@ import numpy as np
 import torch
 
 import comun as C
-from decodificar import UMBRALES
+from decodificar import UMBRALES, umbrales_de
 from modelo import AcordNet, Exportable
 
 
@@ -58,7 +58,7 @@ def main():
         'contexto': 40,  # cuadros de solape entre trozos (campo receptivo ≈ ±20)
         'umbrales': ck.get('umbrales', UMBRALES),
         # Sensibilidad en la app: baja (más precisión), normal, alta (más exhaustividad)
-        'umbrales_perfiles': ck.get('perfiles'),
+        'umbrales_perfiles': {k: umbrales_de(ck, k) for k in ck['perfiles']} if ck.get('perfiles') else None,
         'entrenamiento': {'paso': ck.get('paso'), 'ancho': ck['ancho'], 'paquete': ck.get('paquete'), 'pistas_voz': ck.get('voces'),
                           'aumentos': ck.get('aumentos', 1), 'desde': re.split(r'[\\/]', ck['desde'])[-2] if ck.get('desde') and len(re.split(r'[\\/]', ck['desde'])) > 1 else ck.get('desde'),
                           'validacion': ck.get('val_umbrales', ck.get('val'))},

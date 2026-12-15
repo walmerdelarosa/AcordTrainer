@@ -142,19 +142,23 @@ def cargar_audio(ruta):
 
 def leer_csv_app(ruta):
     """CSV que exporta la app (Canciones → CSV), corregido a mano → referencia.
+    Usa lo que suena en la grabación (inicio_grabacion_s, cifrado_grabacion) cuando el CSV lo trae
+    (dic. 2026 en adelante); si no, el tiempo de la rejilla y la nota de la tablatura (CSV viejos,
+    que solo sirven si la canción no se transportó).
     Devuelve {'notas': [(inicio, inicio, midi)], 'bajos': [{start, kind, pc}]}."""
     notas, bajos = [], []
     with open(ruta, newline='', encoding='utf-8') as f:
         for row in csv.DictReader(f):
             if not row.get('mano') or row['mano'].startswith('#'):
                 continue
-            t = float(row['inicio_s'])
+            t = float(row.get('inicio_grabacion_s') or row['inicio_s'])
+            cif = row.get('cifrado_grabacion') or row['cifrado']
             if row['mano'] == 'derecha':
-                m = parse_note(row['cifrado'])
+                m = parse_note(cif)
                 if m is not None and m > 11:
                     notas.append((t, t, m))
             else:
-                pc = parse_note(row['cifrado'])
+                pc = parse_note(cif)
                 if pc is not None:
                     bajos.append({'start': t, 'kind': row['tipo'], 'pc': pc % 12})
     return {'notas': sorted(notas), 'bajos': bajos}

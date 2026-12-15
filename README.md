@@ -43,6 +43,12 @@ Después de analizar, el video queda junto a un **espectrograma** (lo que suena,
 
 Una canción corregida así y descargada en CSV sirve como validación real para el entrenamiento (`ml/datos/reales/`, ver `ml/README.md`).
 
+### Máscara del acordeón
+
+Con *Opciones → Solo notas que existen en el acordeón* (activada por defecto), la app estima primero el transporte de la canción y luego, en las probabilidades de la red, deja solo las alturas y los bajos que existen en el acordeón de la grabación. Si la red dudaba entre una nota sin botón y su vecina, gana la vecina. Así salen casi toda la voz grave y los semitonos equivocados. Solo se aplica si el transporte explica al menos el 60 % de las notas (`js/pitch/neural.js`, `MASK`).
+
+Con *Sensibilidad Alta* la nota más corta que se acepta baja de 58 a 35 ms, para adornos rápidos.
+
 ### Relleno de huecos
 
 Donde la red no oye el acordeón (normalmente porque la voz lo tapa), la casilla *Rellenar huecos* busca con el cromagrama (*chromagram*) del audio las repeticiones de la canción (estrofas y coros que vuelven) y copia la misma parte de otra repetición, siempre que la nota tenga energía en el hueco (`js/pitch/refine.js`).
@@ -120,6 +126,7 @@ docs/PLAN.md       plan, decisiones y pendientes
 ```bash
 node tools/test-model.mjs                    # botones, teoría, tempo, exportadores
 node tools/test-adapt.mjs                    # adaptación de canciones al Cinco Letras
+node tools/test-mask.mjs                     # máscara del acordeón sobre la red
 node tools/test-samples.mjs                  # grabadora: nota, octava, acordes, bucle, WAV, ZIP
 node tools/test-refine.mjs                   # relleno de huecos por repetición
 # La red se mide con ml/evaluar.py (ver ml/README.md)

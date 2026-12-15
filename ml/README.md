@@ -39,7 +39,7 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
    ```
    Deja WAV y CSV de ejemplo en `ml/datos/ejemplos/`.
 
-4. **Prepara la validación real (recomendado).** Saca 5–10 fragmentos en la app, corrige las notas en el editor y descarga el CSV. Guarda cada audio o video con su CSV del mismo nombre en `ml/datos/reales/` (por ejemplo `la-gota-fria.mp4` + `la-gota-fria.csv`). Con esto el entrenamiento elige el mejor modelo según música real y no solo sintética.
+4. **Prepara la validación real (recomendado).** Saca 5–10 fragmentos en la app (el CSV trae la altura y el tiempo de la grabación aunque la canción se haya transportado), corrige las notas en el editor y descarga el CSV. Guarda cada audio o video con su CSV del mismo nombre en `ml/datos/reales/` (por ejemplo `la-gota-fria.mp4` + `la-gota-fria.csv`). Con esto el entrenamiento elige el mejor modelo según música real y no solo sintética.
 
 5. **Entrena.**
    ```bash

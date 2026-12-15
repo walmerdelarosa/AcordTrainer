@@ -26,7 +26,7 @@ import torch
 sys.path.insert(0, os.path.dirname(__file__))
 from afinacion import estimar  # noqa: E402
 from comun import SR, cargar_audio, features  # noqa: E402
-from decodificar import mano_izquierda, notas  # noqa: E402
+from decodificar import mano_izquierda, notas, umbrales_de  # noqa: E402
 from entrenar import predecir  # noqa: E402
 from modelo import AcordNet  # noqa: E402
 
@@ -105,7 +105,7 @@ def main():
     net = AcordNet(ck['ancho'])
     net.load_state_dict(ck['modelo'])
     net.eval()
-    u = (ck.get('perfiles') or {}).get(a.sensibilidad) or ck['umbrales']
+    u = umbrales_de(ck, a.sensibilidad)
     p = predecir(net, features(x), 'cpu')
     ns = [n for n in notas(p['frame'], p['onset'], u) if t0 <= n[0] and n[1] <= t1]
     lh = [d for d in mano_izquierda(p['lh'], p['lh_onset'], u) if t0 <= d['start'] and d['end'] <= t1]

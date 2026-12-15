@@ -6,6 +6,8 @@
 // La decodificación es la misma que ml/decodificar.py: si cambias una, cambia la otra.
 import { logSpec } from './features.js';
 import { resampleSpeed, speedFor } from './tuning.js';
+import { buttons, bassPositions } from '../instrument.js';
+import { bestShift } from '../adapt.js';
 
 export const ORT_VERSION = '1.31.1';
 export const ORT_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
@@ -51,8 +53,9 @@ function resampleLinear(x, from, to) {
  */
 /**
  * perfil: 'baja' | 'normal' | 'alta' (umbrales_perfiles del modelo; si no los trae, los de siempre).
+ * instrument: aplicar la máscara del Cinco Letras (por defecto sí). mask = { shift, fit, apply }.
  */
-export async function analyzeNeural(samples, sampleRate, { onProgress, ortUrl, perfil } = {}) {
+export async function analyzeNeural(samples, sampleRate, { onProgress, ortUrl, perfil, instrument = true } = {}) {
   const cfg = await neuralConfig();
   if (!cfg) throw new Error('No hay modelo neuronal publicado (models/acordnet.json).');
   const prog = (p) => onProgress && onProgress(Math.max(0, Math.min(1, p)));
@@ -77,10 +80,21 @@ export async function analyzeNeural(samples, sampleRate, { onProgress, ortUrl, p
     await new Promise((r) => setTimeout(r, 0));
   }
   const u = (perfil && cfg.umbrales_perfiles?.[perfil]) || cfg.umbrales, fs = cfg.hop / cfg.sr;
-  const all = decodeNotes(frame, onset, T, N, cfg.mel_lo, u, fs);
-  const bass = decodeBass(lh, lho, T, u, fs);
+  let all = decodeNotes(frame, onset, T, N, cfg.mel_lo, u, fs);
+  let bass = decodeBass(lh, lho, T, u, fs);
+  // Máscara del instrumento: con el transporte de la canción ya estimado, solo quedan las
+  // alturas y los bajos que existen en el acordeón de la grabación (ver instrumentMask)
+  let mask = null;
+  if (instrument) {
+    mask = maskPlan(topLine(all), bass);
+    if (mask.apply) {
+      const m = applyMask({ frame, onset, lh }, T, N, cfg.mel_lo, mask.shift);
+      all = decodeNotes(m.frame, m.onset, T, N, cfg.mel_lo, u, fs);
+      bass = decodeBass(m.lh, lho, T, u, fs);
+    }
+  }
   prog(1);
-  return { notes: topLine(all), bass, all };
+  return { notes: topLine(all), bass, all, mask };
 }
 
 // ----- Afinación: el espectro mide, la red decide -----
@@ -138,6 +152,7 @@ const isPeak = (v, k, r, len, stride = 1, off = 0) => {
 
 /** Igual que ml/decodificar.py → notas(). */
 export function decodeNotes(frame, onset, T, N, melLo, u, fs) {
+  const MIN = u.min_frames ?? MIN_FRAMES; // perfil alta: 3 cuadros (35 ms), para adornos rápidos
   const out = [];
   const covered = new Uint8Array(T * N);
   for (let n = 0; n < N; n++) {
@@ -146,13 +161,13 @@ export function decodeNotes(frame, onset, T, N, melLo, u, fs) {
       if (o(k) >= u.onset && isPeak(onset, k, 1, T, N, n)) {
         let e = k + 1, gap = 0;
         while (e < T) {
-          if (e - k >= MIN_FRAMES && o(e) >= u.onset && isPeak(onset, e, 1, T, N, n)) break;
+          if (e - k >= MIN && o(e) >= u.onset && isPeak(onset, e, 1, T, N, n)) break;
           gap = f(e) >= u.frame ? 0 : gap + 1;
           if (gap > GAP_FRAMES) break;
           e++;
         }
         const end = e - gap;
-        if (end - k >= MIN_FRAMES) {
+        if (end - k >= MIN) {
           let c = 0; for (let j = k; j < end; j++) { c += f(j); covered[j * N + n] = 1; }
           out.push({ start: k * fs, end: end * fs, midi: melLo + n, conf: c / (end - k) });
         }
@@ -165,7 +180,7 @@ export function decodeNotes(frame, onset, T, N, melLo, u, fs) {
       if (f(k) >= u.frame_solo && !covered[k * N + n]) {
         let e = k; let c = 0;
         while (e < T && f(e) >= u.frame && !covered[e * N + n]) { c += f(e); e++; }
-        if (e - k >= 2 * MIN_FRAMES) out.push({ start: k * fs, end: e * fs, midi: melLo + n, conf: c / (e - k) });
+        if (e - k >= 2 * MIN) out.push({ start: k * fs, end: e * fs, midi: melLo + n, conf: c / (e - k) });
         k = e + 1;
         continue;
       }
@@ -216,4 +231,63 @@ export function topLine(all) {
     out.push(n);
   }
   return out;
+}
+
+// ----- Máscara del instrumento -----
+// La red puede marcar 64 alturas; el Cinco Letras tiene 32 (Si♭3–Do7, sin Si3, Do♯4 ni cinco
+// agudas) y 12 bajos. Una grabación de otro acordeón (ADG, GCF…) tiene esas mismas notas corridas:
+// primero se estima el transporte de la canción (adapt.js, el mismo que usa la adaptación) y
+// luego, en las probabilidades de la red, cada altura que no existe en ese acordeón le pasa su
+// probabilidad a la vecina que sí existe (si la red dudaba entre las dos, gana la real) y queda
+// en cero. Así salen de la melodía casi toda la voz grave y los semitonos equivocados, y de la mano
+// izquierda los bajos que el instrumento no tiene. Solo se aplica si el transporte explica bien la
+// canción (MASK.minFit de las notas tal cual), para no borrar notas reales con una estimación mala.
+export const MASK = { minFit: 0.6, minNotes: 8 };
+const PUSH = new Set(buttons().map((b) => b.push)), PULL = new Set(buttons().map((b) => b.pull));
+const ALL_PITCHES = new Set([...PUSH, ...PULL]);
+const pcMod = (m) => ((m % 12) + 12) % 12;
+
+/** ¿Qué transporte tiene la canción y qué tan bien la explica? → { shift, fit, apply }. */
+export function maskPlan(notes, bass) {
+  if (notes.length < MASK.minNotes) return { shift: 0, fit: 0, apply: false };
+  const best = bestShift(notes, bass);
+  const exact = notes.filter((n) => ALL_PITCHES.has(n.midi + best.shift)).length / notes.length;
+  return { shift: best.shift, fit: exact, apply: exact >= MASK.minFit };
+}
+
+/** Copia de las probabilidades con la máscara del acordeón corrido `shift` semitonos. */
+export function applyMask({ frame, onset, lh }, T, N, melLo, shift) {
+  const okMel = Array.from({ length: N }, (_, n) => ALL_PITCHES.has(melLo + n + shift));
+  const f = new Float32Array(frame), o = new Float32Array(onset);
+  for (let n = 0; n < N; n++) {
+    if (okMel[n]) continue;
+    const nb = [n - 1, n + 1].filter((j) => j >= 0 && j < N && okMel[j]);
+    for (let k = 0; k < T; k++) {
+      const i = k * N + n;
+      if (nb.length) {
+        const j = nb.length === 2 && f[k * N + nb[1]] > f[k * N + nb[0]] ? nb[1] : nb[0];
+        f[k * N + j] = Math.max(f[k * N + j], f[i]);
+        o[k * N + j] = Math.max(o[k * N + j], o[i]);
+      }
+      f[i] = 0; o[i] = 0;
+    }
+  }
+  // Mano izquierda: canales bajo / acorde mayor / acorde menor × 12 clases de nota (de la grabación)
+  const kinds = ['bajo', 'acorde', 'acorde'];
+  const okLh = Array.from({ length: 36 }, (_, c) => bassPositions(null, kinds[Math.floor(c / 12)], pcMod((c % 12) + shift)).length > 0);
+  const l = new Float32Array(lh);
+  for (let c = 0; c < 36; c++) {
+    if (okLh[c]) continue;
+    const base = Math.floor(c / 12) * 12, pc = c % 12;
+    const nb = [base + pcMod(pc - 1), base + pcMod(pc + 1)].filter((j) => okLh[j]);
+    for (let k = 0; k < T; k++) {
+      const i = k * 36 + c;
+      if (nb.length) {
+        const j = nb.length === 2 && l[k * 36 + nb[1]] > l[k * 36 + nb[0]] ? nb[1] : nb[0];
+        l[k * 36 + j] = Math.max(l[k * 36 + j], l[i]);
+      }
+      l[i] = 0;
+    }
+  }
+  return { frame: f, onset: o, lh: l };
 }
