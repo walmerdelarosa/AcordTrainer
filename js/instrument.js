@@ -5,8 +5,8 @@
 // Convenciones:
 //  - Botón 1 = el de arriba (cerca de la barbilla); la altura sube hacia abajo.
 //  - push = cerrando el fuelle, pull = abriendo el fuelle. Valores MIDI.
-//  - Octavas: estimadas para que cada hilera suba de arriba hacia abajo. La clase de nota
-//    (Do, Re…) viene del mapa de referencia; el registro exacto está POR VALIDAR con un instrumento real.
+//  - Octavas: comprobadas con la grabación de un Cinco Letras afinado tocado botón por botón
+//    (dic. 2026): las 62 posiciones de los pitos y las notas de los 12 bajos coinciden.
 //  - aux: botones auxiliares (el primero de cada hilera). Son la única fuente de algunas notas
 //    cromáticas, y el método de referencia los usa en cualquier octava (p. ej. Si en Do mayor y en la cromática
 //    de Do, una octava más arriba). Por eso la digitación los acepta por clase de nota.
