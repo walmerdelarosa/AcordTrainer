@@ -3,7 +3,7 @@
 import { fft, hann } from './pitch/fft.js';
 import { audioCtx, createBus, playMidi, playBass } from './audio.js';
 import * as T from './theory.js';
-import { getTuning } from './instrument.js';
+import { TUNING } from './instrument.js';
 
 const LO = 40, HI = 100; // rango MIDI del espectrograma (Mi2–Mi7)
 const FPS = 50; // columnas del espectrograma por segundo
@@ -70,7 +70,7 @@ function spectroImage(spec) {
  * lo mismo, para que cuadre).
  */
 export async function mountVerifier(host, { video, samples, sampleRate, song, removed = [], panel, state, cents = 0, centsBass = cents }) {
-  const tuning = getTuning(song.tuningId);
+  const tuning = TUNING;
   host.innerHTML = `
   <section class="verify">
     <div class="vf-video"></div>
@@ -137,8 +137,8 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
       if (scheduled.has(key) || n.t0 < now - 0.02 || n.t0 >= now + ahead) return;
       scheduled.add(key);
       const at = ctxNow + Math.max(0, (n.t0 - now) / rate), dur = Math.max(0.05, (n.t1 - n.t0) / rate);
-      if (kind === 'm') playMidi(n.midi, dur, { at, gain: 0.55, dest: bus, cents });
-      else playBass(n.kind, n.pc, Math.min(dur, 0.35), { at, gain: 0.45, quality: n.quality, dest: bus, cents: centsBass });
+      if (kind === 'm') playMidi(n.src ?? n.midi, dur, { at, gain: 0.55, dest: bus, cents });
+      else playBass(n.kind, n.srcPc ?? n.pc, Math.min(dur, 0.35), { at, gain: 0.45, quality: n.quality, dest: bus, cents: centsBass });
     });
     go(song.notes, 'm');
     if (q('[name=vf-bass]').checked) go(song.bass, 'b');
@@ -154,7 +154,7 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
   const COL = { push: cssVar('--push', '#c8102e'), pull: cssVar('--pull', '#1f8a4c'), pred: '#a98bf0', rm: 'rgba(200,200,200,.55)', sel: cssVar('--amarillo', '#f2b705') };
   let view = { t0: 0, win: 10, W: 0, H: 0 };
   const yOf = (m, H) => H - ((m - LO + 0.5) / (HI - LO + 1)) * H;
-  const pitchOf = (n) => n.heard ?? n.midi;
+  const pitchOf = (n) => n.src ?? n.midi; // lo que se oye en la grabación (antes de transportar)
 
   function draw() {
     const W = canvas.clientWidth, H = canvas.clientHeight, dpr = window.devicePixelRatio || 1;

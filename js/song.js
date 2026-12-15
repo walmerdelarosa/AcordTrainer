@@ -1,8 +1,9 @@
 // Modelo de canción (melodía + mano izquierda, en tiempo y en rejilla) y exportadores.
 // Sin DOM: se puede probar en Node.
 import * as T from './theory.js';
-import { getTuning, buttons, bassButtons, bassNumber, bassPositions, fingerSequence, assignBass, bellowsHintsFromBass, ROWS } from './instrument.js';
+import { TUNING, buttons, bassButtons, bassNumber, bassPositions, fingerSequence, assignBass, bellowsHintsFromBass, ROWS } from './instrument.js';
 import { METERS, ticksPerMeasure, quantize, estimateTempo, tickToSec } from './rhythm.js';
+import { bestShift, applyShift } from './adapt.js';
 
 export const ROW_CODE = { afuera: 'af', medio: 'me', adentro: 'ad' };
 export const DIR_CODE = { push: 'C', pull: 'A' };
@@ -13,8 +14,7 @@ const bassById = (tuning) => Object.fromEntries(bassButtons(tuning).map((b) => [
 
 /** Reconstruye objetos de posición { btn, dir } a partir de ids guardados. */
 export function hydrate(song) {
-  const tuning = getTuning(song.tuningId);
-  const ids = byId(tuning), bids = bassById(tuning);
+  const ids = byId(TUNING), bids = bassById(TUNING);
   song.notes.forEach((n) => { n.pos = n.btnId ? { btn: ids[n.btnId], dir: n.dir } : null; });
   song.bass.forEach((b) => { b.pos = b.btnId ? { btn: bids[b.btnId], dir: b.dir } : null; });
   return song;
@@ -28,29 +28,70 @@ export function serialize(song) {
 
 /**
  * Construye una canción a partir del análisis.
- * melody: [{ midi (ya en el teclado), start, end }]; bass: [{ start, end, kind, pc, quality }]
+ * melody: [{ midi (lo que se oye), start, end }]; bass: [{ start, end, kind, pc, quality }]
+ * La canción se adapta al Cinco Letras (adapt.js) y se digita.
  */
-export function songFromAnalysis({ title, tuningId, melody, bass, meter = '2/4', duration = 0 }) {
-  const tuning = getTuning(tuningId);
-  const hints = bellowsHintsFromBass(tuning, melody, bass);
-  const fing = fingerSequence(tuning, melody.map((n) => n.midi), { dirHints: hints });
-  const mel = melody.map((n, i) => ({ ...n, pos: fing.positions[i] }));
-  const bas = assignBass(tuning, bass, mel);
+export function songFromAnalysis({ title, melody, bass, meter = '2/4', duration = 0 }) {
   const onsets = [
-    ...mel.map((n) => ({ t: n.start, w: 1 })),
-    ...bas.map((b) => ({ t: b.start, w: b.kind === 'bajo' ? 2 : 1.2 })),
+    ...melody.map((n) => ({ t: n.start, w: 1 })),
+    ...bass.map((b) => ({ t: b.start, w: b.kind === 'bajo' ? 2 : 1.2 })),
   ];
   const { bpm, offset } = estimateTempo(onsets);
   const song = {
-    v: 1,
+    v: 2,
     id: 'c' + Date.now().toString(36),
     title: title || 'Canción sin título',
-    tuningId, meter, bpm, offset, duration,
+    tuningId: TUNING.id, meter, bpm, offset, duration,
     created: new Date().toISOString(),
-    notes: mel.map((n) => ({ t0: n.start, t1: n.end, midi: n.midi, btnId: n.pos?.btn.id ?? null, dir: n.pos?.dir ?? null, pos: n.pos, ...(n.predicted ? { pred: n.predicted } : {}), ...(n.heard != null && Math.round(n.heard) !== n.midi ? { heard: Math.round(n.heard) } : {}) })),
-    bass: bas.map((b) => ({ t0: b.start, t1: b.end, kind: b.kind, pc: b.pc, quality: b.quality, btnId: b.pos?.btn.id ?? null, dir: b.pos?.dir ?? null, pos: b.pos })),
+    notes: melody.map((n) => ({ t0: n.start, t1: n.end, midi: n.midi, ...(n.predicted ? { pred: n.predicted } : {}) })),
+    bass: bass.map((b) => ({ t0: b.start, t1: b.end, kind: b.kind, pc: b.pc, quality: b.quality })),
   };
+  adaptSong(song);
   return requantize(song);
+}
+
+/**
+ * Adapta la canción al Cinco Letras (o la deja como se oye, con original = true) y la digita.
+ * Usa siempre las alturas originales (src / srcPc), así se puede ir y volver sin perder nada.
+ * Deja en song.adapt: { shift, octaves, missing, bassMissing, bellows, original }.
+ */
+export function adaptSong(song, { original = false } = {}) {
+  const mel = song.notes.map((n) => ({ midi: n.src ?? n.midi, start: n.t0, end: n.t1 }));
+  const bas = song.bass.map((b) => ({ kind: b.kind, pc: b.srcPc ?? b.pc, start: b.t0, end: b.t1 }));
+  const best = bestShift(mel, bas);
+  const shift = original ? 0 : best.shift;
+  const r = applyShift(mel, bas, shift);
+  song.notes.forEach((n, i) => {
+    n.src = r.melody[i].src; n.midi = r.melody[i].midi;
+    if (r.melody[i].octava && !original) n.octava = r.melody[i].octava; else delete n.octava;
+    if (original) n.midi = n.src;
+  });
+  song.bass.forEach((b, i) => { b.srcPc = r.bass[i].srcPc; b.pc = r.bass[i].pc; });
+  const counts = original ? { octaves: 0 } : best;
+  song.adapt = { shift, octaves: counts.octaves, missing: 0, bassMissing: 0, original, suggested: best.shift };
+  song.tuningId = TUNING.id;
+  refinger(song);
+  song.adapt.missing = song.notes.filter((n) => !n.pos).length;
+  song.adapt.bassMissing = song.bass.filter((b) => !b.pos).length;
+  return song;
+}
+
+/**
+ * Canciones guardadas con una versión anterior: otra afinación o compás 4/4.
+ * Las alturas guardadas eran las del acordeón de esa afinación, que es lo que sonaba en la
+ * grabación; se toman como originales y se adaptan al Cinco Letras. 4/4 pasa a 2/4.
+ * Devuelve true si cambió algo.
+ */
+export function migrateSong(song) {
+  let changed = false;
+  if (song.meter === '4/4') { song.meter = '2/4'; changed = true; }
+  if (!song.adapt) {
+    song.notes.forEach((n) => { if (n.heard != null) { n.src = n.heard; delete n.heard; } });
+    adaptSong(song);
+    changed = true;
+  }
+  if (changed) requantize(song);
+  return changed;
 }
 
 /** Recalcula ticks con el bpm/offset/compás actuales (al cambiar el tempo, por ejemplo). */
@@ -66,13 +107,18 @@ export function requantize(song) {
   return song;
 }
 
-/** Reasigna botones de toda la melodía (tras editar notas). */
+/** Reasigna botones de la melodía y de los bajos (tras editar notas o transportar). */
 export function refinger(song) {
-  const tuning = getTuning(song.tuningId);
+  const bass = song.bass.map((b) => ({ ...b, start: b.t0, end: b.t1 }));
   const mel = song.notes.map((n) => ({ ...n, start: n.t0, end: n.t1 }));
-  const hints = bellowsHintsFromBass(tuning, mel, song.bass.map((b) => ({ ...b, start: b.t0, end: b.t1 })));
-  const r = fingerSequence(tuning, song.notes.map((n) => n.midi), { dirHints: hints });
+  const hints = bellowsHintsFromBass(TUNING, mel, bass);
+  const r = fingerSequence(TUNING, song.notes.map((n) => n.midi), { dirHints: hints });
   song.notes.forEach((n, i) => { n.pos = r.positions[i]; n.btnId = n.pos?.btn.id ?? null; n.dir = n.pos?.dir ?? null; });
+  const withPos = song.notes.map((n) => ({ start: n.t0, end: n.t1, pos: n.pos }));
+  assignBass(TUNING, bass, withPos).forEach((b, i) => {
+    const o = song.bass[i];
+    o.pos = b.pos; o.btnId = b.pos?.btn.id ?? null; o.dir = b.pos?.dir ?? null;
+  });
   return song;
 }
 
@@ -171,7 +217,7 @@ const xmlEsc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '
 
 /** MusicXML 4.0 (partitura + tablatura del acordeón como texto bajo las notas). */
 export function toMusicXML(song) {
-  const tuning = getTuning(song.tuningId);
+  const tuning = TUNING;
   const meter = METERS[song.meter];
   const key = songKey(song);
   const tpm = ticksPerMeasure(song.meter);
@@ -252,7 +298,7 @@ export function toMIDI(song) {
 }
 
 export function toCSV(song) {
-  const tuning = getTuning(song.tuningId);
+  const tuning = TUNING;
   const tpm = ticksPerMeasure(song.meter), tpb = METERS[song.meter].ticksPerBeat;
   const rows = [['mano', 'compas', 'pulso', 'tick', 'duracion_ticks', 'inicio_s', 'nota', 'cifrado', 'tipo', 'hilera_o_columna', 'boton', 'fuelle']];
   const pos = (tick) => [Math.floor(tick / tpm) + 1, (Math.floor((tick % tpm) / tpb) + 1) + ((tick % tpb) ? `+${tick % tpb}/${tpb}` : '')];
@@ -273,12 +319,11 @@ export function toCSV(song) {
  * acorde en el contratiempo) sobre I–IV–V–I en la tonalidad de la hilera del medio.
  * No lleva melodía. Patrón básico de referencia, por validar con un acordeonero.
  */
-export function demoSong(tuningId = 'cinco-letras') {
-  const tun = getTuning(tuningId);
-  const k = tun.offset;
+export function demoSong() {
+  const tun = TUNING;
   const bpm = 100, meter = '2/4', secPerTick = 60 / bpm / 4;
   // En Cinco Letras: medio = Mi♭ (I), adentro = La♭ (IV), afuera = Si♭ (V)
-  const I = (3 + k + 12) % 12, IV = (8 + k + 12) % 12, V = (10 + k + 12) % 12;
+  const I = 3, IV = 8, V = 10;
   const prog = [I, I, IV, IV, V, V, I, I];
   const bass = [];
   prog.forEach((r, m) => {
@@ -297,7 +342,7 @@ export function demoSong(tuningId = 'cinco-letras') {
     return { ...e, pos: pick };
   });
   const song = {
-    v: 1, id: 'demo-' + tuningId, title: 'Marcación de paseo (ejemplo, solo bajos)', tuningId, meter, bpm, offset: 0,
+    v: 2, id: 'demo', title: 'Marcación de paseo (ejemplo, solo bajos)', tuningId: tun.id, meter, bpm, offset: 0,
     duration: prog.length * 8 * secPerTick, demo: true, created: new Date().toISOString(),
     notes: [],
     bass: bas.map((b) => ({ t0: b.start, t1: b.end, kind: b.kind, pc: b.pc, quality: b.quality, btnId: b.pos?.btn.id ?? null, dir: b.pos?.dir ?? null, pos: b.pos })),

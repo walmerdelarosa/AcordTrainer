@@ -1,5 +1,5 @@
 import * as T from './theory.js';
-import { TUNINGS, getTuning, rowKeys, ROWS } from './instrument.js';
+import { TUNING, rowKeys, ROWS } from './instrument.js';
 import { createKeyboard } from './keyboard.js';
 import { playMidi, playSequence, playChord, playBass, audioCtx } from './audio.js';
 import { LESSONS, UNITS } from './lessons.js';
@@ -22,7 +22,7 @@ const store = {
 };
 
 export const state = {
-  tuning: getTuning(store.get('tuning', 'cinco-letras')),
+  tuning: TUNING, // la app cubre solo el Cinco Letras
   done: new Set(store.get('done', [])),
   exercise: null, // ejercicio enviado a "Practicar"
   warmup: null,   // calentamiento elegido en "Practicar" (id de warmups.js)
@@ -35,21 +35,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const h = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ---------- Selector de afinación ----------
-function renderTuningSelect() {
-  const sel = $('#tuning');
-  sel.innerHTML = ['fabrica', 'taller'].map((g) => `<optgroup label="${g === 'fabrica' ? 'De fábrica' : 'De taller'}">${
-    TUNINGS.filter((t) => t.group === g).map((t) => `<option value="${t.id}">${esc(t.name)} (${esc(t.rows)})</option>`).join('')}</optgroup>`).join('');
-  sel.value = state.tuning.id;
-  sel.onchange = () => {
-    state.tuning = getTuning(sel.value);
-    store.set('tuning', sel.value);
-    ctrl.setTuning(state.tuning);
-    route();
-  };
-}
-
-// ---------- Selector de sonido (mi acordeón / referencia afinada) ----------
+// ---------- Selector de sonido (acordeón afinado / mis grabaciones / referencia) ----------
 function renderSoundSelect() {
   const sel = $('#sonido');
   sel.innerHTML = Object.entries(SOURCES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
@@ -66,7 +52,7 @@ export function exerciseCard(ex, { compact = false } = {}) {
       const where = p ? `${p.btn.row} ${p.btn.index} · ${p.dir === 'push' ? 'cerrando' : 'abriendo'}${p.octaveFlex ? ' · otra octava' : ''}` : 'no disponible';
       return `<li class="chip ${p ? p.dir : 'missing'}" title="${esc(where)}"><b>${i + 1}</b> ${esc(n)}</li>`;
     }).join('')}</ol>
-    ${ex.missing ? `<p class="warn">${ex.missing} nota(s) no existen en esta afinación con esta restricción.</p>` : ''}
+    ${ex.missing ? `<p class="warn">${ex.missing} nota(s) no existen en el Cinco Letras con esta restricción.</p>` : ''}
     <div class="row-ctrls">
       <button class="btn play">${icon('play')} Escuchar</button>
       <label class="bpm">Tempo <input type="range" min="40" max="160" value="80"> <span>80</span></label>
@@ -116,9 +102,6 @@ function renderWidget(w) {
       return c;
     }
     case 'links': return h(`<section class="card links"><h3>Videos de referencia</h3><ul>${w.items.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul></section>`);
-    case 'tunings': return h(`<section class="card"><table class="tbl"><tr><th>Afinación</th><th>Hileras (afuera–medio–adentro)</th><th>Tipo</th></tr>${
-      TUNINGS.map((x) => `<tr class="${x.id === t.id ? 'sel' : ''}"><td><b>${esc(x.name)}</b></td><td>${esc(x.rows)}<br><span class="muted">${esc(x.es)}</span></td><td>${x.group === 'fabrica' ? 'Fábrica' : 'Taller'}</td></tr>`).join('')}</table>
-      <p class="muted">Las de taller se obtienen transportando una de fábrica. Información de referencia, por validar con un técnico.</p></section>`);
     case 'interval-demo': {
       const c = h(`<section class="card"><div class="opts">${w.pairs.map(([n], i) => `<button class="btn ghost" data-i="${i}">${icon('play')} ${esc(n)}</button>`).join('')}</div></section>`);
       c.querySelectorAll('button').forEach((b) => b.onclick = () => { const [, a, z] = w.pairs[+b.dataset.i]; playMidi(a, 0.5); playMidi(z, 0.5, { when: 0.55 }); });
@@ -150,7 +133,7 @@ function viewLearn(main) {
     <div class="hero-text">
       <p class="kicker">Escuela de acordeón vallenato</p>
       <h1>Botón a botón, del cero a la parranda</h1>
-      <p>Teoría con ejemplos en tu propia afinación, la botonera con sonido, tu teclado de computador como acordeón y canciones que sacas de un video. Todo en el navegador, sin instalar nada.</p>
+      <p>Teoría con ejemplos en tu acordeón Cinco Letras, la botonera con sonido, tu teclado de computador como acordeón y canciones que sacas de un video. Todo en el navegador, sin instalar nada.</p>
       <div class="row-ctrls">
         <a class="btn accent" href="#/leccion/${(LESSONS.find((l) => !state.done.has(l.id) && !l.draft) || LESSONS[0]).id}">${done ? 'Seguir donde iba' : 'Arrancar la primera lección'}</a>
         <a class="btn ghost" href="#/teclado">${icon('keys')} Tocar con el teclado</a>
@@ -262,8 +245,8 @@ function viewSongs(main) {
     <p>Las canciones que sacas de un video quedan guardadas aquí, en este navegador. Ábrelas para verlas en partitura y tablatura, practicarlas o descargarlas.</p>
     <div class="row-ctrls"><a class="btn accent" href="#/video">${icon('ear')} Sacar una canción de un video</a></div></header>`));
   const list = h(`<ul class="song-list">
-    <li><a href="#/cancion/demo-${t.id}"><b>Marcación de paseo</b> <span class="muted">ejemplo · solo bajos · I–IV–V–I · ${esc(t.name)}</span></a></li>
-    ${songs.map((s) => `<li><a href="#/cancion/${s.id}"><b>${esc(s.title)}</b> <span class="muted">${esc(getTuning(s.tuningId).name)} · ${s.meter} · ${Math.round(s.bpm)} pulsos/min · ${s.notes.length} notas</span></a><button class="btn ghost xs del" data-id="${s.id}" title="Borrar">${icon('trash')}</button></li>`).join('')}
+    <li><a href="#/cancion/demo"><b>Marcación de paseo</b> <span class="muted">ejemplo · solo bajos · I–IV–V–I</span></a></li>
+    ${songs.map((s) => `<li><a href="#/cancion/${s.id}"><b>${esc(s.title)}</b> <span class="muted">${s.adapt?.shift ? `transportada ${s.adapt.shift > 0 ? '+' : '−'}${Math.abs(s.adapt.shift)} · ` : ''}${s.meter} · ${Math.round(s.bpm)} pulsos/min · ${s.notes.length} notas</span></a><button class="btn ghost xs del" data-id="${s.id}" title="Borrar">${icon('trash')}</button></li>`).join('')}
   </ul>`);
   list.querySelectorAll('.del').forEach((b) => b.onclick = () => { if (confirm('¿Borrar esta canción de este navegador?')) { deleteSong(b.dataset.id); route(); } });
   main.append(list);
@@ -271,12 +254,8 @@ function viewSongs(main) {
 }
 
 function viewSong(main, id) {
-  let song = state.song && state.song.id === id ? state.song : getSong(id, state.tuning.id);
+  const song = state.song && state.song.id === id ? state.song : getSong(id);
   if (!song) { main.append(h('<p>No encontré esa canción. <a href="#/canciones">Ver Mis canciones</a></p>')); return; }
-  if (song.tuningId !== state.tuning.id && !id.startsWith('demo')) {
-    main.append(h(`<p class="warn">Esta canción está digitada para ${esc(getTuning(song.tuningId).name)}. Cambia la afinación arriba para verla con los botones correctos.</p>`));
-  }
-  if (id.startsWith('demo') && song.tuningId !== state.tuning.id) song = getSong('demo-' + state.tuning.id);
   state.song = song;
   main.append(h(`<nav class="crumbs"><a href="#/canciones">Mis canciones</a> › ${esc(song.title)}</nav>`));
   const host = h('<div></div>');
@@ -287,18 +266,16 @@ function viewSong(main, id) {
 function viewAbout(main) {
   main.append(h(`<article class="lesson card"><h1>Acerca de AcordTrainer</h1>
     <p class="credit">Creado por <b>Walmer De la Rosa Guerrero</b>.</p>
-    <p>Una escuela de acordeón diatónico colombiano que cabe en el navegador. El mapa de botones parte de Cinco Letras y las demás afinaciones se calculan por transposición.</p>
+    <p>Una escuela de acordeón diatónico colombiano que cabe en el navegador, para el acordeón Cinco Letras (Si♭–Mi♭–La♭). Las canciones grabadas con acordeones de otra afinación se transportan para que se puedan tocar en el Cinco Letras.</p>
     <h3>Cómo funciona el análisis de videos</h3>
     <ul><li>La melodía se detecta con un método espectral que tolera caja, guacharaca y bajos.</li>
       <li>La mano izquierda (bajo y acorde) se detecta aparte. Como el fuelle es uno solo, los bajos ayudan a decidir si la melodía va cerrando o abriendo.</li>
       <li>El tempo sale de los golpes de los bajos y la melodía, y las notas se ajustan a la rejilla del compás.</li>
       <li>Si está publicado el modelo neuronal, se usa en su lugar: lo entrenamos con mezclas hechas de grabaciones del acordeón real y voces reales, para que encuentre el acordeón debajo del canto.</li>
       <li>El resultado se descarga en MusicXML (MuseScore, Finale, Sibelius, Dorico, Guitar Pro), MIDI o CSV.</li></ul>
-    <h3>Sonido</h3><p>La app suena con grabaciones de un acordeón real: cada botón, cerrando y abriendo. No usa sonido sintetizado. Puedes grabar el tuyo en Botonera → Grabar mi acordeón.</p>
+    <h3>Sonido</h3><p>Por defecto la app suena con un Cinco Letras afinado, grabado botón por botón. También puedes grabar el tuyo en Botonera → Grabar mi acordeón y elegir Sonido: Mis grabaciones, o comparar con un acordeón de referencia sintetizado en La 440.</p>
     <h3>Qué falta validar</h3><ul>
-      <li>Octava exacta de los botones auxiliares (el primero de cada hilera) y registro absoluto de cada afinación.</li>
       <li>Calidad (mayor o menor) de los acordes de los bajos.</li>
-      <li>Datos de las afinaciones de taller.</li>
       <li>Digitaciones sugeridas frente a las de un profesor.</li></ul>
     <h3>Privacidad</h3><p>El micrófono y los videos se procesan en tu dispositivo. Nada se sube a ningún servidor; tus canciones quedan guardadas solo en este navegador.</p></article>`));
 }
@@ -356,7 +333,6 @@ window.addEventListener('hashchange', route);
 document.addEventListener('pointerdown', () => audioCtx(), { once: true });
 ctrl.init(state.tuning);
 mountRails();
-renderTuningSelect();
 renderSoundSelect();
 route();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

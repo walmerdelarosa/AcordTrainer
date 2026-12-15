@@ -1,7 +1,7 @@
 // Currículo para principiantes absolutos, con progresión. Textos propios.
 // Cada lección: { id, unit, title, minutes, body(tuning) => HTML, widgets(tuning) => [] }
 import * as T from './theory.js';
-import { TUNINGS, rowKeys } from './instrument.js';
+import { rowKeys } from './instrument.js';
 import { scaleExercise, chordExercise, intervalExercise, rowTonic } from './exercises.js';
 import { VIDEOS, EXERCISE_NAMES } from './resources.js';
 
@@ -9,7 +9,7 @@ const rk = (t) => rowKeys(t).map((pc) => T.nameEs(T.spellPc(pc, t.pref)));
 const quiz = (q, options, answer, explain) => ({ type: 'quiz', q, options, answer, explain });
 const links = (items) => ({ type: 'links', items });
 
-export const UNITS = [
+const ALL_UNITS = [
   { id: 1, title: 'Conoce tu acordeón' },
   { id: 2, title: 'El lenguaje de la música' },
   { id: 3, title: 'Escalas' },
@@ -18,7 +18,7 @@ export const UNITS = [
   { id: 6, title: 'Aires del vallenato' },
 ];
 
-export const LESSONS = [
+const ALL_LESSONS = [
   {
     id: 'partes', unit: 1, title: 'Las partes del acordeón', minutes: 5,
     body: (t) => `
@@ -35,14 +35,14 @@ export const LESSONS = [
         'Dos: una cerrando el fuelle y otra abriéndolo.')],
   },
   {
-    id: 'hileras', unit: 1, title: 'Las hileras y las afinaciones', minutes: 6,
+    id: 'hileras', unit: 1, title: 'Las hileras del Cinco Letras', minutes: 5,
     body: (t) => `
-      <p>Las tres hileras se llaman <b>afuera</b>, <b>medio</b> y <b>adentro</b>. Cada una está construida sobre una tonalidad mayor, y el nombre de la afinación dice esas tres tonalidades en orden.</p>
-      <p>Tu afinación seleccionada es <b>${t.name}</b>: afuera <b>${rk(t)[0]}</b>, medio <b>${rk(t)[1]}</b>, adentro <b>${rk(t)[2]}</b>.</p>
-      <p>Fíjate en un patrón: de una hilera a la siguiente siempre hay una <b>cuarta justa</b> (5 semitonos). Por eso todas las afinaciones tienen la misma forma y solo cambian de altura: lo que aprendas en una sirve en las demás.</p>`,
-    widgets: () => [{ type: 'tunings' },
-      quiz('En un acordeón GCF, ¿cuál es la tonalidad de la hilera del medio?', ['Sol', 'Do', 'Fa'], 1,
-        'G–C–F: afuera Sol, medio Do, adentro Fa.')],
+      <p>Las tres hileras se llaman <b>afuera</b>, <b>medio</b> y <b>adentro</b>. Cada una está construida sobre una tonalidad mayor, y el nombre del acordeón dice esas tres tonalidades en orden.</p>
+      <p>En el <b>Cinco Letras</b> (B♭–E♭–A♭): afuera <b>${rk(t)[0]}</b>, medio <b>${rk(t)[1]}</b>, adentro <b>${rk(t)[2]}</b>. Es la afinación más común del vallenato.</p>
+      <p>Fíjate en un patrón: de una hilera a la siguiente siempre hay una <b>cuarta justa</b> (5 semitonos). Por eso, cuando una canción está grabada con un acordeón de otra afinación (ADG, GCF…), basta con <b>transportarla</b> para tocarla en el tuyo. La app lo hace sola al sacar una canción de un video.</p>`,
+    widgets: () => [{ type: 'keyboard', mode: 'both' },
+      quiz('En el Cinco Letras, ¿cuál es la tonalidad de la hilera del medio?', ['Si♭', 'Mi♭', 'La♭'], 1,
+        'B♭–E♭–A♭: afuera Si♭, medio Mi♭, adentro La♭.')],
   },
   {
     id: 'cerrar-abrir', unit: 1, title: 'Cerrar y abrir: el acorde de cada hilera', minutes: 7,
@@ -146,7 +146,7 @@ export const LESSONS = [
     body: () => `
       <p>La técnica se organiza en 10 ejercicios. Úsalos como calentamiento diario, despacio y con el metrónomo:</p>
       <ol>${EXERCISE_NAMES.map((n, i) => `<li><a href="${VIDEOS.ejercicios[i]}" target="_blank" rel="noopener">${n}</a></li>`).join('')}</ol>
-      <p class="muted">Cada ejercicio enlaza a un video de referencia. Abajo tienes los ejercicios de intervalos generados para tu afinación.</p>`,
+      <p class="muted">Cada ejercicio enlaza a un video de referencia. Abajo tienes los ejercicios de intervalos generados para el Cinco Letras.</p>`,
     widgets: (t) => [3, 6, 8, 10].map((iv) => ({ type: 'exercise', ex: intervalExercise(t, 'afuera', iv) })),
   },
   {
@@ -156,3 +156,7 @@ export const LESSONS = [
     widgets: () => [],
   },
 ];
+
+// Las lecciones en construcción (draft) quedan ocultas hasta que las valide un acordeonero.
+export const LESSONS = ALL_LESSONS.filter((l) => !l.draft);
+export const UNITS = ALL_UNITS.filter((u) => LESSONS.some((l) => l.unit === u.id));
