@@ -65,6 +65,22 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
    node tools/test-neural.mjs ml/datos/paridad
    ```
 
+## Afinación de la grabación
+
+Muchas grabaciones viejas no están en La 440: la cinta corría un poco más rápido o más lento y todo suena corrido unos cents. La app mide esa desviación y remuestrea el audio antes de buscar las notas (`js/pitch/tuning.js`); `evaluar.py` y la validación real hacen lo mismo con `ml/afinacion.py`, que es una copia exacta. Para ver cuánto se corre una canción:
+
+```bash
+python ml/afinacion.py "C:\ruta\cancion.mp4"
+```
+
+El acordeón vallenato de tres voces tiene trémolo (una lengüeta afinada y otras dos unos 15–20 cents por debajo y por encima): la estimación busca el centro de ese grupo.
+
+**Con la red, la afinación la decide la red y por mano.** Si el trémolo de la grabación está cargado hacia arriba, el centro de los picos del espectro queda corrido; y en acordeones viejos la caja de los bajos puede estar afinada distinto de la de la melodía (en *Te vas de mí*: melodía −6, bajos +15 cents). La app prueba corrimientos alrededor de la estimación del espectro sobre tres tramos de 8 s, se queda con el que la red reconoce mejor para cada mano y, si difieren, analiza dos veces. Para verlo desde Python:
+
+```bash
+python ml/afinacion.py "C:\ruta\cancion.mp4" --modelo ml\runs\<fecha>\mejor.pt
+```
+
 ## Opciones útiles de `entrenar.py`
 
 | Opción | Por defecto | Para qué |
