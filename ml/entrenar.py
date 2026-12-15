@@ -1,8 +1,14 @@
 """Entrena AcordNet con mezclas sintéticas hechas de tus muestras reales.
 
-Uso típico (GPU):
-  python ml/entrenar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion
+Uso típico (GPU), seguir desde un modelo ya entrenado (lo recomendado, ver ml/README.md):
+  python ml/entrenar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion \
+      --continuar ml/runs/<fecha>/mejor.pt --lr 1e-3 --pasos 40000
 Opcional: --reales ml/datos/reales  (pares video/audio + CSV corregido, para medir con música de verdad)
+          --distractores CARPETA    (pistas sin acordeón: guitarra, bajo… que el modelo debe ignorar)
+
+Se valida con dos conjuntos sintéticos: el normal y uno difícil (voz fuerte + guitarra o bajo
+eléctrico siempre), que es donde la red pierde notas. Al final busca tres juegos de umbrales
+(sensibilidad baja, normal y alta) para que la app los ofrezca sin volver a entrenar.
 
 Guarda en ml/runs/<fecha>/: mejor.pt (mejor validación), ultimo.pt y registro.csv.
 """
@@ -23,10 +29,10 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, IterableDataset, get_worker_info
 
 from afinacion import a_la_440
-from comun import SR, cargar_audio, features, leer_csv_app
+from comun import SR, cargar_audio, features, features_torch, leer_csv_app
 from decodificar import UMBRALES, f1_bajos, f1_notas, mano_izquierda, notas
 from modelo import AcordNet
-from sintetizar import Generador
+from sintetizar import VERSION_AUMENTOS, Generador
 
 # Los tiempos del CSV de la app están ajustados a la rejilla del compás: más tolerancia
 TOL_REAL = 0.08
@@ -40,10 +46,11 @@ class Mezclas(IterableDataset):
     def __iter__(self):
         w = get_worker_info()
         seed = self.seed + (w.id if w else 0) * 7919 + int(time.time()) % 100000
-        g = Generador(self.a.paquete, self.a.voces, self.a.percusion, seg=self.a.seg, seed=seed)
+        g = Generador(self.a.paquete, self.a.voces, self.a.percusion, seg=self.a.seg, seed=seed, distractores=self.a.distractores)
         while True:
             x, y, _ = g.ejemplo()
-            yield torch.from_numpy(features(x)), {k: torch.from_numpy(v) for k, v in y.items()}
+            # solo el audio: los rasgos se calculan en la GPU (features_torch), que es mucho más rápido
+            yield torch.from_numpy(x), {k: torch.from_numpy(v) for k, v in y.items()}
 
 
 def perdida(out, y):
@@ -62,28 +69,51 @@ def predecir(net, feats, dev):
     return {k: torch.sigmoid(v[0].float()).cpu().numpy() for k, v in o.items()}
 
 
-def puntuar(preds, refs, u, clase=False, tol=0.05):
-    fn, fb = [], []
+def _fb(p, r, beta):
+    b2 = beta * beta
+    return (1 + b2) * p * r / (b2 * p + r) if p + r else 0.0
+
+
+def medir(preds, refs, u, clase=False, tol=0.05, beta=1.0, partes=('notas', 'bajos')):
+    """→ dict con F-beta, precisión y exhaustividad medias de notas y de bajos."""
+    acc = {k: [] for k in ('fn', 'pn', 'rn', 'fb', 'pb', 'rb')}
     for p, r in zip(preds, refs):
-        n = notas(p['frame'], p['onset'], u)
-        fn.append(f1_notas([(a, b, m) for a, b, m, _ in n], r['notas'], tol=tol, clase=clase)[0])
-        if r['bajos']:
-            fb.append(f1_bajos(mano_izquierda(p['lh'], p['lh_onset'], u), r['bajos'], tol=tol + 0.02)[0])
-    return float(np.mean(fn)), float(np.mean(fb)) if fb else float('nan')
+        if 'notas' in partes:
+            n = notas(p['frame'], p['onset'], u)
+            _, pr, rc = f1_notas([(a, b, m) for a, b, m, _ in n], r['notas'], tol=tol, clase=clase)
+            acc['fn'].append(_fb(pr, rc, beta)); acc['pn'].append(pr); acc['rn'].append(rc)
+        if 'bajos' in partes and r['bajos']:
+            _, pr, rc = f1_bajos(mano_izquierda(p['lh'], p['lh_onset'], u), r['bajos'], tol=tol + 0.02)
+            acc['fb'].append(_fb(pr, rc, beta)); acc['pb'].append(pr); acc['rb'].append(rc)
+    return {k: float(np.mean(v)) if v else float('nan') for k, v in acc.items()}
 
 
-def buscar_umbrales(preds, refs):
-    """Barrido sencillo de umbrales sobre la validación."""
-    u = dict(UMBRALES)
-    for key, grid in (('onset', [0.3, 0.4, 0.5, 0.6, 0.7]), ('frame', [0.2, 0.3, 0.4, 0.5]), ('lh', [0.3, 0.4, 0.5, 0.6, 0.7]), ('lh_clase', [0.2, 0.3, 0.4])):
-        best = None
-        for v in grid:
-            t = dict(u, **{key: v})
-            fn, fb = puntuar(preds, refs, t)
-            s = fb if key.startswith('lh') else fn
-            if best is None or s > best[0]:
-                best = (s, v)
-        u[key] = best[1]
+def puntuar(preds, refs, u, clase=False, tol=0.05):
+    m = medir(preds, refs, u, clase=clase, tol=tol)
+    return m['fn'], m['fb']
+
+
+# Perfiles de sensibilidad para la app: beta < 1 premia la precisión, beta > 1 la exhaustividad
+PERFILES = {'normal': 1.0, 'baja': 0.5, 'alta': 2.0}  # normal primero: sirve de punto de partida
+REJILLAS = {'onset': [0.2, 0.3, 0.4, 0.5, 0.6, 0.7], 'frame': [0.15, 0.2, 0.3, 0.4, 0.5], 'frame_solo': [0.4, 0.5, 0.6, 0.7, 0.8],
+            'lh': [0.3, 0.4, 0.5, 0.6, 0.7], 'lh_clase': [0.2, 0.3, 0.4]}
+
+
+def buscar_umbrales(preds, refs, beta=1.0, base=None):
+    """Barrido por coordenadas (dos vueltas) que maximiza F-beta en la validación."""
+    u = dict(base or UMBRALES)
+    for _ in range(2):
+        for key, grid in REJILLAS.items():
+            lh = key.startswith('lh')
+            best = None
+            for v in grid:
+                m = medir(preds, refs, dict(u, **{key: v}), beta=beta, partes=('bajos',) if lh else ('notas',))
+                sc = m['fb'] if lh else m['fn']
+                if best is None or sc > best[0] + 1e-9:
+                    best = (sc, v)
+            u[key] = best[1]
+    if u['frame_solo'] < u['frame']:
+        u['frame_solo'] = u['frame']
     return u
 
 
@@ -115,6 +145,7 @@ def main():
     ap.add_argument('--paquete', required=True, help='carpeta samples/cinco-letras o el ZIP exportado por la app')
     ap.add_argument('--voces', help='carpeta con pistas de voz (separar_voces.py)')
     ap.add_argument('--percusion', help='carpeta con pistas de percusión (separar_voces.py)')
+    ap.add_argument('--distractores', help='carpeta con pistas sin acordeón (guitarra, bajo…) que el modelo debe ignorar')
     ap.add_argument('--reales', help='carpeta con audios/videos y su CSV corregido (mismo nombre)')
     ap.add_argument('--salida', default=os.path.join('ml', 'runs', time.strftime('%Y%m%d-%H%M')))
     ap.add_argument('--pasos', type=int, default=40000)
@@ -125,25 +156,36 @@ def main():
     ap.add_argument('--trabajadores', type=int, default=max(1, min(8, (os.cpu_count() or 2) - 1)))
     ap.add_argument('--validar-cada', type=int, default=1000)
     ap.add_argument('--n-val', type=int, default=120)
-    ap.add_argument('--continuar', help='checkpoint .pt para seguir entrenando')
+    ap.add_argument('--continuar', help='checkpoint .pt para seguir entrenando (se recomienda --lr 1e-3)')
+    ap.add_argument('--paciencia', type=int, default=0,
+                    help='para si la validación no mejora en tantas validaciones seguidas (0 = nunca)')
     a = ap.parse_args()
 
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(f'Dispositivo: {dev}' + (f' ({torch.cuda.get_device_name(0)})' if dev == 'cuda' else ' — sin GPU será lento'))
+    torch.backends.cudnn.benchmark = True  # las mezclas tienen siempre el mismo tamaño
     os.makedirs(a.salida, exist_ok=True)
+    ck0 = torch.load(a.continuar, map_location=dev) if a.continuar else None
+    if ck0:
+        a.ancho = ck0.get('ancho', a.ancho)
     net = AcordNet(a.ancho).to(dev)
-    if a.continuar:
-        ck = torch.load(a.continuar, map_location=dev)
-        net.load_state_dict(ck['modelo'])
+    if ck0:
+        net.load_state_dict(ck0['modelo'])
+        print(f'Sigue desde {a.continuar} (paso {ck0.get("paso")}, ancho {a.ancho})')
     print(f'Parámetros: {sum(p.numel() for p in net.parameters()):,}')
 
-    gval = Generador(a.paquete, a.voces, a.percusion, seg=a.seg, seed=999)
-    print(f'Paquete: {gval.p.resumen()} · voces: {len(gval.voces)} pistas · percusión: {len(gval.perc)} pistas')
+    gval = Generador(a.paquete, a.voces, a.percusion, seg=a.seg, seed=999, distractores=a.distractores)
+    gdif = Generador(a.paquete, a.voces, a.percusion, seg=a.seg, seed=998, distractores=a.distractores, dificil=True)
+    print(f'Paquete: {gval.p.resumen()} · voces: {len(gval.voces)} pistas · percusión: {len(gval.perc)} pistas'
+          f' · distractores: {len(gval.distr)} pistas')
     if not gval.voces:
         print('AVISO: sin pistas de voz el modelo no aprenderá a ignorar el canto (ver separar_voces.py).')
     val = [gval.ejemplo() for _ in range(a.n_val)]
     val_feats = [features(x) for x, _, _ in val]
     val_refs = [r for _, _, r in val]
+    dif = [gdif.ejemplo() for _ in range(a.n_val // 2)]
+    dif_feats = [features(x) for x, _, _ in dif]
+    dif_refs = [r for _, _, r in dif]
     reales = cargar_reales(a.reales) if a.reales else []
     if reales:
         print(f'Validación real: {len(reales)} canciones')
@@ -155,12 +197,14 @@ def main():
     scaler = torch.amp.GradScaler(enabled=dev == 'cuda')
     log = open(os.path.join(a.salida, 'registro.csv'), 'a', newline='')
     wlog = csv.writer(log)
-    wlog.writerow(['paso', 'perdida', 'f1_notas_val', 'f1_bajos_val', 'f1_notas_real_clase', 'f1_bajos_real', 'seg'])
-    best, t0, run = -1, time.time(), []
+    wlog.writerow(['paso', 'perdida', 'f1_notas_val', 'f1_bajos_val', 'f1_notas_dificil', 'exhaust_notas_dificil',
+                   'f1_notas_real_clase', 'f1_bajos_real', 'seg'])
+    best, t0, run, sin_mejora = -1, time.time(), [], 0
 
     for paso, (x, y) in enumerate(dl, 1):
         net.train()
-        x = x.to(dev, non_blocking=True)
+        with torch.no_grad():
+            x = features_torch(x.to(dev, non_blocking=True))
         y = {k: v.to(dev, non_blocking=True) for k, v in y.items()}
         with torch.autocast(device_type=dev, dtype=torch.float16, enabled=dev == 'cuda'):
             out = net(x)
@@ -174,36 +218,58 @@ def main():
         sched.step()
         run.append(loss.item())
         if paso % 100 == 0:
-            print(f'paso {paso:>6} · pérdida {np.mean(run[-100:]):.4f} · {time.time() - t0:.0f} s', flush=True)
+            el = time.time() - t0
+            falta = el / paso * (a.pasos - paso)
+            print(f'paso {paso:>6} · pérdida {np.mean(run[-100:]):.4f} · {el:.0f} s · faltan ~{falta / 3600:.1f} h', flush=True)
         if paso % a.validar_cada == 0 or paso == a.pasos:
             preds = [predecir(net, f, dev) for f in val_feats]
             fn, fb = puntuar(preds, val_refs, UMBRALES)
+            md = medir([predecir(net, f, dev) for f in dif_feats], dif_refs, UMBRALES, partes=('notas',))
             rn = rb = float('nan')
             if reales:
                 rp = [predecir(net, f, dev) for f, _, _ in reales]
                 rn, rb = puntuar(rp, [r for _, r, _ in reales], UMBRALES, clase=True, tol=TOL_REAL)
-            print(f'  validación: F1 notas {fn:.3f} · F1 bajos {fb:.3f}' + (f' · real: notas {rn:.3f}, bajos {rb:.3f}' if reales else ''), flush=True)
-            wlog.writerow([paso, f'{np.mean(run[-a.validar_cada:]):.5f}', f'{fn:.4f}', f'{fb:.4f}', f'{rn:.4f}', f'{rb:.4f}', int(time.time() - t0)])
+            print(f'  validación: F1 notas {fn:.3f} · F1 bajos {fb:.3f} · difícil: F1 notas {md["fn"]:.3f}'
+                  f' (exhaustividad {md["rn"]:.2f})' + (f' · real: notas {rn:.3f}, bajos {rb:.3f}' if reales else ''), flush=True)
+            wlog.writerow([paso, f'{np.mean(run[-a.validar_cada:]):.5f}', f'{fn:.4f}', f'{fb:.4f}', f'{md["fn"]:.4f}', f'{md["rn"]:.4f}',
+                           f'{rn:.4f}', f'{rb:.4f}', int(time.time() - t0)])
             log.flush()
-            score = (rn + rb) / 2 if reales and not math.isnan(rb) else (fn + fb) / 2
-            ck = {'modelo': net.state_dict(), 'ancho': a.ancho, 'paso': paso, 'val': {'notas': fn, 'bajos': fb, 'real_notas': rn, 'real_bajos': rb},
-                  'paquete': gval.p.resumen(), 'voces': len(gval.voces)}
+            # Sin canciones reales anotadas, el difícil pesa igual que el normal en las notas
+            score = (rn + rb) / 2 if reales and not math.isnan(rb) else ((fn + md['fn']) / 2 + fb) / 2
+            ck = {'modelo': net.state_dict(), 'ancho': a.ancho, 'paso': paso,
+                  'val': {'notas': fn, 'bajos': fb, 'dificil_notas': md['fn'], 'dificil_exhaustividad': md['rn'], 'real_notas': rn, 'real_bajos': rb},
+                  'paquete': gval.p.resumen(), 'voces': len(gval.voces), 'aumentos': VERSION_AUMENTOS,
+                  'desde': a.continuar}
             torch.save(ck, os.path.join(a.salida, 'ultimo.pt'))
             if score > best:
-                best = score
+                best, sin_mejora = score, 0
                 torch.save(ck, os.path.join(a.salida, 'mejor.pt'))
+            else:
+                sin_mejora += 1
+                if a.paciencia and sin_mejora >= a.paciencia:
+                    print(f'  {sin_mejora} validaciones sin mejorar: se detiene aquí.', flush=True)
+                    break
         if paso >= a.pasos:
             break
 
-    # Umbrales finales con el mejor modelo
+    # Umbrales finales con el mejor modelo: tres perfiles de sensibilidad (normal + difícil juntos)
+    print('Buscando umbrales para las sensibilidades baja, normal y alta (unos minutos)…', flush=True)
     ck = torch.load(os.path.join(a.salida, 'mejor.pt'), map_location=dev)
     net.load_state_dict(ck['modelo'])
-    preds = [predecir(net, f, dev) for f in val_feats]
-    ck['umbrales'] = buscar_umbrales(preds, val_refs)
-    fn, fb = puntuar(preds, val_refs, ck['umbrales'])
-    ck['val_umbrales'] = {'notas': fn, 'bajos': fb}
+    preds = [predecir(net, f, dev) for f in val_feats + dif_feats]
+    refs = val_refs + dif_refs
+    ck['perfiles'] = {}
+    for nombre, beta in PERFILES.items():
+        u = buscar_umbrales(preds, refs, beta=beta, base=ck['perfiles'].get('normal'))
+        m = medir(preds, refs, u)
+        ck['perfiles'][nombre] = u
+        print(f'  {nombre:6s}: notas F1 {m["fn"]:.3f} (precisión {m["pn"]:.2f}, exhaustividad {m["rn"]:.2f}) · bajos F1 {m["fb"]:.3f} · {json.dumps(u)}')
+    ck['umbrales'] = ck['perfiles']['normal']
+    fn, fb = puntuar(preds[:len(val_feats)], val_refs, ck['umbrales'])
+    md = medir(preds[len(val_feats):], dif_refs, ck['umbrales'], partes=('notas',))
+    ck['val_umbrales'] = {'notas': fn, 'bajos': fb, 'dificil_notas': md['fn']}
     torch.save(ck, os.path.join(a.salida, 'mejor.pt'))
-    print(f'Listo. Mejor modelo (paso {ck["paso"]}): F1 notas {fn:.3f}, F1 bajos {fb:.3f} con umbrales {json.dumps(ck["umbrales"])}')
+    print(f'Listo. Mejor modelo (paso {ck["paso"]}): F1 notas {fn:.3f}, F1 bajos {fb:.3f}, F1 notas difícil {md["fn"]:.3f}')
     print(f'Exporta con: python ml/exportar.py {os.path.join(a.salida, "mejor.pt")}')
 
 

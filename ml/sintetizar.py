@@ -6,8 +6,14 @@ Cada ejemplo arma unos segundos de "vallenato" con TUS muestras reales:
   - mano izquierda (bajo en el tiempo, acorde a contratiempo) en la MISMA dirección del fuelle;
   - caja y guacharaca (sintetizadas, o pistas reales de percusión si las hay);
   - voz cantada real (pistas separadas con Demucs de tus videos, ver separar_voces.py);
-  - sala, ecualización, ruido y recorte de agudos, para parecerse a un video de celular.
-Todo transpuesto a una afinación al azar, así el modelo sirve para todas.
+  - instrumentos que estorban: guitarra y bajo eléctrico sintéticos (o pistas propias en --distractores);
+  - sala, ecos, ecualización, ruido, compresión tipo códec y recorte de agudos, para parecerse a
+    un video de celular o a una grabación vieja subida a internet.
+Todo transpuesto a una afinación al azar, así el modelo sirve para todas, y un poco desafinado
+(lo que queda después de que la app corrige la afinación global de la grabación).
+
+Con dificil=True (validación) siempre hay voz fuerte y un instrumento que estorba: ahí se mide
+la exhaustividad en las condiciones en que la red pierde notas.
 
 Las etiquetas son por cuadro (11,6 ms): notas de la melodía (sonando y ataques) y mano izquierda
 (bajo, acorde mayor, acorde menor × 12 clases de nota, y ataques).
@@ -21,7 +27,7 @@ import os
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, fftconvolve, sosfilt
+from scipy.signal import butter, fftconvolve, istft, sosfilt, stft
 
 from comun import SR, HOP, MEL_LO, N_MEL, TUNING_OFFSETS, n_frames
 from muestras import Paquete, render
@@ -57,13 +63,53 @@ def _rms(x):
     return float(np.sqrt(np.mean(x ** 2)) + 1e-9)
 
 
+# Desafinación que queda después de la corrección global de la app (cents)
+DESAF_SIGMA, DESAF_MAX, DESAF_ANCHA = 10, 30, 40
+JITTER_NOTA = 4          # cada lengüeta, un poco distinta (cents)
+VERSION_AUMENTOS = 2
+
+
+def _pluck_bank(rng, ref_hz, brillos, decaimientos, seg=2.5, armonicos=24):
+    """Pulsos de cuerda (guitarra o bajo eléctrico) a una altura de referencia, por síntesis
+    aditiva. Luego se transponen como las muestras del acordeón."""
+    t = np.arange(int(seg * SR)) / SR
+    out = []
+    for br, dc in zip(brillos, decaimientos):
+        y = np.zeros_like(t)
+        for h in range(1, armonicos + 1):
+            f = ref_hz * h * np.sqrt(1 + 1e-4 * h * h)  # cuerda un poco inarmónica
+            if f > SR / 2 - 500:
+                break
+            y += h ** -br * np.exp(-t * dc * (1 + 0.35 * h)) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28))
+        y[:int(0.003 * SR)] *= np.linspace(0, 1, int(0.003 * SR))
+        out.append((y / (np.abs(y).max() + 1e-9)).astype(np.float32))
+    return out
+
+
+def _tocar(bank, ref_midi, midi, dur, rng):
+    """Un pulso del banco transpuesto a `midi` (fraccional), cortado a `dur` segundos."""
+    y = bank[rng.integers(len(bank))]
+    rate = 2 ** ((midi - ref_midi) / 12)
+    n = min(int(dur * SR), int(len(y) / rate) - 1)
+    z = np.interp(np.arange(n) * rate, np.arange(len(y)), y).astype(np.float32)
+    k = min(n, int(0.02 * SR))
+    if k:
+        z[-k:] *= np.linspace(1, 0, k)
+    return z
+
+
 class Generador:
-    def __init__(self, paquete, voces=None, percusion=None, seg=6.0, seed=0):
+    def __init__(self, paquete, voces=None, percusion=None, seg=6.0, seed=0, distractores=None, dificil=False):
         self.p = paquete if isinstance(paquete, Paquete) else Paquete(paquete)
         self.voces = _stems(voces)
         self.perc = _stems(percusion)
+        self.distr = _stems(distractores)
+        self.dificil = dificil
         self.seg = seg
         self.rng = np.random.default_rng(seed)
+        r0 = np.random.default_rng(seed + 17)
+        self.guit = _pluck_bank(r0, 164.81, [1.2, 1.5, 1.8, 2.2], [1.2, 2.0, 2.8, 1.6])   # Mi3
+        self.bajo_e = _pluck_bank(r0, 55.0, [1.8, 2.4, 3.0], [0.8, 1.4, 2.2], armonicos=16)  # La1
         self.n = int(seg * SR)
         self.T = n_frames(self.n)
         mel = self.p.mel
@@ -82,6 +128,12 @@ class Generador:
     def ejemplo(self):
         rng, n, T = self.rng, self.n, self.T
         semis = int(rng.choice(TUNING_OFFSETS))
+        # Desafinación residual de toda la grabación (después de la corrección de la app)
+        if rng.random() < 0.15:
+            desaf = rng.uniform(-DESAF_ANCHA, DESAF_ANCHA)
+        else:
+            desaf = float(np.clip(rng.normal(0, DESAF_SIGMA), -DESAF_MAX, DESAF_MAX))
+        alt = lambda: semis + (desaf + rng.normal(0, JITTER_NOTA)) / 100  # transposición real de cada nota
         bpm = float(rng.uniform(75, 180))
         meter = '6/8' if rng.random() < 0.3 else '2/4'
         beat = 60 / bpm
@@ -131,7 +183,7 @@ class Generador:
                 for v in voices:
                     if t + play <= 0:
                         continue
-                    y = render(v, semis, play, rng) * g
+                    y = render(v, alt(), play, rng) * g
                     a = int(t * SR)
                     s0 = max(0, -a)
                     seg = y[s0:max(s0, min(len(y), len(acc) - a))]
@@ -162,7 +214,7 @@ class Generador:
                 it = b if is_bass else c
                 if rng.random() < 0.9:
                     dur = step * rng.uniform(0.3, 0.8)
-                    y = render(it, semis, dur, rng) * 10 ** (rng.uniform(-6, 0) / 20)
+                    y = render(it, alt(), dur, rng) * 10 ** (rng.uniform(-6, 0) / 20)
                     a = int(t * SR)
                     s0 = max(0, -a)
                     seg = y[s0:max(s0, min(len(y), len(lh) - a))]
@@ -189,11 +241,28 @@ class Generador:
                 perc = self._percusion(beat, sub, rng)
             mix += perc / _rms(perc) * ref * 10 ** (rng.uniform(-14, -2) / 20)
 
+        # ---------- instrumentos que estorban (no se etiquetan) ----------
+        armonia = [(e['start'], e['pc']) for e in lhev]
+        hay = False
+        if rng.random() < (1.0 if self.dificil else 0.35):
+            g = self._guitarra(beat, sub, rng, armonia, desaf)
+            mix += g / _rms(g) * ref * 10 ** (rng.uniform(-14, -2) / 20)
+            hay = True
+        if rng.random() < (0.6 if self.dificil else 0.35) or (self.dificil and not hay):
+            b = self._bajo_electrico(beat, rng, armonia, desaf)
+            mix += b / _rms(b) * ref * 10 ** (rng.uniform(-12, 0) / 20)
+        if self.distr and rng.random() < 0.3:
+            d = _excerpt(self.distr, n, rng)
+            if d.any():
+                mix += d / _rms(d) * ref * 10 ** (rng.uniform(-12, 0) / 20)
+
         # ---------- voz ----------
-        if self.voces and rng.random() < 0.8:
+        # La red pierde notas cuando entra la voz: 4 de cada 10 mezclas con voz la llevan fuerte
+        if self.voces and (self.dificil or rng.random() < 0.85):
             v = _excerpt(self.voces, n, rng)
             if v.any():
-                mix += v / _rms(v) * ref * 10 ** (rng.uniform(-8, 6) / 20)
+                fuerte = self.dificil or rng.random() < 0.4
+                mix += v / _rms(v) * ref * 10 ** ((rng.uniform(4, 12) if fuerte else rng.uniform(-6, 4)) / 20)
 
         mix = self._sala(mix, rng)
         # Etiquetas suaves de ataque en el cuadro vecino (tolerancia de ±12 ms)
@@ -225,6 +294,59 @@ class Generador:
             t += sub
         return x[:n]
 
+    def _guitarra(self, beat, sub, rng, armonia, desaf):
+        """Guitarra rasgueada que sigue la armonía de la mano izquierda (o una al azar)."""
+        n = self.n
+        x = np.zeros(n + SR, np.float32)
+        paso = sub if rng.random() < 0.5 else beat
+        t = rng.uniform(0, paso)
+        raiz = int(rng.integers(12))
+        while t < self.seg:
+            pcs = [pc for (s, pc) in armonia if s <= t]
+            raiz = pcs[-1] if pcs else (raiz if rng.random() < 0.8 else int(rng.integers(12)))
+            triada = [raiz, raiz + (3 if rng.random() < 0.3 else 4), raiz + 7]
+            notas = sorted({40 + (pc - 40) % 12 + 12 * int(rng.integers(0, 3)) for pc in triada})
+            dur = paso * rng.uniform(0.8, 2.5)
+            g = rng.uniform(0.5, 1.0)
+            for j, m in enumerate(notas if rng.random() < 0.5 else notas[::-1]):
+                a = int((t + j * rng.uniform(0.005, 0.02)) * SR)
+                if a >= n:
+                    break
+                y = _tocar(self.guit, 52, m + desaf / 100, dur, rng) * g
+                x[a:a + len(y)] += y[:len(x) - a]
+            t += paso * (1 if rng.random() < 0.85 else 2)
+        return x[:n]
+
+    def _bajo_electrico(self, beat, rng, armonia, desaf):
+        """Bajo eléctrico: la fundamental (y a veces la quinta) en los tiempos."""
+        n = self.n
+        x = np.zeros(n + SR, np.float32)
+        t = rng.uniform(0, beat)
+        raiz = int(rng.integers(12))
+        k = 0
+        while t < self.seg:
+            pcs = [pc for (s, pc) in armonia if s <= t]
+            raiz = pcs[-1] if pcs else (raiz if rng.random() < 0.7 else int(rng.integers(12)))
+            pc = raiz + (7 if k % 2 and rng.random() < 0.5 else 0)
+            m = 28 + (pc - 28) % 12 + (12 if rng.random() < 0.3 else 0)
+            y = _tocar(self.bajo_e, 33, m + desaf / 100, beat * rng.uniform(0.4, 0.95), rng)
+            a = int(t * SR)
+            x[a:a + len(y)] += y[:len(x) - a]
+            k += 1
+            t += beat
+        return x[:n]
+
+    def _codec(self, x, rng):
+        """Compresión con pérdida (MP3/AAC de baja calidad): huecos en el espectro, agudos cortados."""
+        f, _, X = stft(x, SR, nperseg=1024, noverlap=768)
+        mag = np.abs(X)
+        piso = mag.max(axis=0, keepdims=True) * 10 ** (-rng.uniform(25, 45) / 20)
+        X = np.where(mag < piso, 0, X)
+        X[f > rng.uniform(4000, 9000)] = 0
+        _, y = istft(X, SR, nperseg=1024, noverlap=768)
+        y = y[:len(x)]
+        return np.pad(y, (0, len(x) - len(y))).astype(np.float32)
+
     def _sala(self, x, rng):
         n = len(x)
         if rng.random() < 0.6:  # reverberación
@@ -234,6 +356,12 @@ class Generador:
             ir[0] = 0
             wet = fftconvolve(x, ir)[:n]
             x = x + wet / _rms(wet) * _rms(x) * rng.uniform(0.05, 0.4)
+        if rng.random() < 0.3:  # ecos (sonido en vivo, parlantes)
+            y = x.copy()
+            for _ in range(int(rng.integers(1, 4))):
+                d = int(rng.uniform(0.04, 0.25) * SR)
+                y[d:] += x[:-d] * rng.uniform(0.15, 0.5)
+            x = y
         if rng.random() < 0.7:  # ecualización y micrófono de celular
             lo = rng.uniform(40, 250)
             hi = rng.uniform(4500, 10500)
@@ -241,6 +369,8 @@ class Generador:
         if rng.random() < 0.7:  # ruido
             snr = rng.uniform(8, 40)
             x = x + self.rng.standard_normal(n).astype(np.float32) * _rms(x) * 10 ** (-snr / 20)
+        if rng.random() < 0.35:  # compresión tipo códec
+            x = self._codec(x, rng)
         if rng.random() < 0.2:  # saturación
             k = rng.uniform(1.5, 4)
             x = np.tanh(x / (np.abs(x).max() + 1e-9) * k) / np.tanh(k)
@@ -253,10 +383,12 @@ if __name__ == '__main__':
     ap.add_argument('--paquete', required=True)
     ap.add_argument('--voces')
     ap.add_argument('--percusion')
+    ap.add_argument('--distractores')
+    ap.add_argument('--dificil', action='store_true', help='voz fuerte e instrumentos que estorban en todas')
     ap.add_argument('--salida', default='ml/datos/ejemplos')
     ap.add_argument('-n', type=int, default=5)
     a = ap.parse_args()
-    g = Generador(a.paquete, a.voces, a.percusion, seed=123)
+    g = Generador(a.paquete, a.voces, a.percusion, seed=123, distractores=a.distractores, dificil=a.dificil)
     os.makedirs(a.salida, exist_ok=True)
     for i in range(a.n):
         x, y, ref = g.ejemplo()
