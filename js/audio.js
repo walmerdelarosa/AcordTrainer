@@ -34,27 +34,27 @@ const kindOf = (bass, chord) => (bass ? (chord ? 'acorde' : 'bajo') : 'melodia')
 const SILENT = { release() {} };
 
 /** Voz grabada (o silencio si ese tipo de sonido no está grabado todavía). */
-function voice(c, dest, kind, key, { t0, gain }) {
+function voice(c, dest, kind, key, { t0, gain, cents = 0 }) {
   const hit = sampler.find(kind, key);
   if (!hit) { sampler.reportMissing(kind); return SILENT; }
-  return sampler.voice(c, dest, hit, { t0, gain });
+  return sampler.voice(c, dest, hit, { t0, gain, cents });
 }
 
 /** Voz de melodía (pitos). Con chord/bass se toma como acorde o bajo con esa raíz. */
-function melodyVoice(c, dest, midi, { t0, gain, kind }) {
-  return kind === 'melodia' ? voice(c, dest, 'melodia', midi, { t0, gain }) : voice(c, dest, kind, ((midi % 12) + 12) % 12, { t0, gain });
+function melodyVoice(c, dest, midi, { t0, gain, kind, cents }) {
+  return kind === 'melodia' ? voice(c, dest, 'melodia', midi, { t0, gain, cents }) : voice(c, dest, kind, ((midi % 12) + 12) % 12, { t0, gain, cents });
 }
 
 /** Mano izquierda: suena el botón grabado (el bajo o el acorde real del instrumento). */
-function bassVoices(c, dest, kind, pc, { t0, gain = 0.5 }) {
-  return [voice(c, dest, kind, pc, { t0, gain })];
+function bassVoices(c, dest, kind, pc, { t0, gain = 0.5, cents = 0 }) {
+  return [voice(c, dest, kind, pc, { t0, gain, cents })];
 }
 
-/** Nota con duración fija (secuencias, reproductor). */
-export function playMidi(midi, dur = 0.5, { when = 0, at = null, gain = 0.5, bass = false, chord = false, dest } = {}) {
+/** Nota con duración fija (secuencias, reproductor). cents: corrimiento de afinación (para sonar con un video). */
+export function playMidi(midi, dur = 0.5, { when = 0, at = null, gain = 0.5, bass = false, chord = false, dest, cents = 0 } = {}) {
   const c = audioCtx();
   const t0 = at ?? c.currentTime + when;
-  const v = melodyVoice(c, dest || master, midi, { t0, gain, kind: kindOf(bass, chord) });
+  const v = melodyVoice(c, dest || master, midi, { t0, gain, kind: kindOf(bass, chord), cents });
   v.release(t0 + dur);
 }
 
@@ -64,10 +64,10 @@ export function playChord(midis, dur = 1.0, opts = {}) {
 }
 
 /** Golpe de bajo o acorde con duración fija. */
-export function playBass(kind, pc, dur = 0.3, { when = 0, at = null, gain = 0.5, quality = 'mayor', dest } = {}) {
+export function playBass(kind, pc, dur = 0.3, { when = 0, at = null, gain = 0.5, quality = 'mayor', dest, cents = 0 } = {}) {
   const c = audioCtx();
   const t0 = at ?? c.currentTime + when;
-  bassVoices(c, dest || master, kind, ((pc % 12) + 12) % 12, { t0, gain, quality }).forEach((v) => v.release(t0 + dur));
+  bassVoices(c, dest || master, kind, ((pc % 12) + 12) % 12, { t0, gain, quality, cents }).forEach((v) => v.release(t0 + dur));
 }
 
 // ----- Notas sostenidas (teclado de PC / pantalla) -----
