@@ -124,6 +124,7 @@ p { margin: .5em 0; }
 .seg { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
 .row-ctrls { display: flex; flex-wrap: wrap; gap: .55rem .9rem; align-items: center; margin: .75rem 0; }
 .row-ctrls label { display: inline-flex; align-items: center; gap: .35rem; }
+.row-ctrls label[hidden] { display: none; }
 select, input { font: inherit; }
 select, input[type=number], input:not([type]), input[name=title] { padding: .3rem .45rem; border: 2px solid var(--negro); border-radius: 5px; background: #fff; color: var(--ink); }
 input[type=number] { width: 4.6em; }

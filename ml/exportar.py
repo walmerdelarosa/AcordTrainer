@@ -5,6 +5,7 @@ Uso: python ml/exportar.py ml/runs/<fecha>/mejor.pt [--salida models]
 import argparse
 import json
 import os
+import re
 import sys
 import time
 
@@ -59,7 +60,7 @@ def main():
         # Sensibilidad en la app: baja (más precisión), normal, alta (más exhaustividad)
         'umbrales_perfiles': ck.get('perfiles'),
         'entrenamiento': {'paso': ck.get('paso'), 'ancho': ck['ancho'], 'paquete': ck.get('paquete'), 'pistas_voz': ck.get('voces'),
-                          'aumentos': ck.get('aumentos', 1), 'desde': os.path.basename(os.path.dirname(ck['desde'])) if ck.get('desde') else None,
+                          'aumentos': ck.get('aumentos', 1), 'desde': re.split(r'[\\/]', ck['desde'])[-2] if ck.get('desde') and len(re.split(r'[\\/]', ck['desde'])) > 1 else ck.get('desde'),
                           'validacion': ck.get('val_umbrales', ck.get('val'))},
         'filterbank': C.filterbank_sparse(),
     }
