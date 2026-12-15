@@ -65,10 +65,11 @@ function spectroImage(spec) {
 /**
  * Monta el verificador.
  * opts: { video, samples, sampleRate, song, removed, panel, cents } — panel es lo que devuelve
- * mountSongPanel (para seleccionar una nota al tocarla en el espectrograma); cents es la
- * afinación de la grabación (la extracción suena y se dibuja corrida lo mismo, para que cuadre).
+ * mountSongPanel (para seleccionar una nota al tocarla en el espectrograma); cents y centsBass son
+ * la afinación de la melodía y de los bajos en la grabación (la extracción suena y se dibuja corrida
+ * lo mismo, para que cuadre).
  */
-export async function mountVerifier(host, { video, samples, sampleRate, song, removed = [], panel, state, cents = 0 }) {
+export async function mountVerifier(host, { video, samples, sampleRate, song, removed = [], panel, state, cents = 0, centsBass = cents }) {
   const tuning = getTuning(song.tuningId);
   host.innerHTML = `
   <section class="verify">
@@ -137,7 +138,7 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
       scheduled.add(key);
       const at = ctxNow + Math.max(0, (n.t0 - now) / rate), dur = Math.max(0.05, (n.t1 - n.t0) / rate);
       if (kind === 'm') playMidi(n.midi, dur, { at, gain: 0.55, dest: bus, cents });
-      else playBass(n.kind, n.pc, Math.min(dur, 0.35), { at, gain: 0.45, quality: n.quality, dest: bus, cents });
+      else playBass(n.kind, n.pc, Math.min(dur, 0.35), { at, gain: 0.45, quality: n.quality, dest: bus, cents: centsBass });
     });
     go(song.notes, 'm');
     if (q('[name=vf-bass]').checked) go(song.bass, 'b');
