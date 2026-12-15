@@ -39,13 +39,13 @@ const GOALS = [
 
 export function mountPractice(main, state, F) {
   const t = state.tuning;
-  const song = !state.warmup && state.song && state.song.tuningId === t.id ? state.song : null;
+  const song = !state.warmup && state.song ? state.song : null;
   let ex = null;
   if (!song) {
     ex = state.warmup ? warmupExercise(t, state.warmup, state.warmupReps || 1)
       : (state.exercise || F.scaleExercise(t, F.rowTonic(t, 'afuera'), 'mayor', { onlyRow: 'afuera' }));
   }
-  const saved = listSongs().filter((s) => s.tuningId === t.id);
+  const saved = listSongs();
   const sourceKey = song ? `song:${song.id}` : ex.warmup ? `wu:${ex.id}:${state.warmupReps || 1}` : `ex:${ex.title}`;
   const wuMeta = ex?.warmup ? WARMUPS.find((w) => w.id === ex.id) : null;
 
@@ -148,7 +148,7 @@ export function mountPractice(main, state, F) {
     const v = e.target.value;
     if (v.startsWith('wu:')) { state.warmup = v.slice(3); state.song = null; }
     else if (v === 'ex') { state.warmup = null; state.song = null; }
-    else if (v !== 'current') { state.warmup = null; state.song = getSong(v, t.id); state.exercise = null; }
+    else if (v !== 'current') { state.warmup = null; state.song = getSong(v); state.exercise = null; }
     else state.warmup = null;
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   };

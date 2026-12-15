@@ -2,7 +2,7 @@
 // Por sistema: pentagrama (clave de sol), 3 líneas de tablatura (afuera/medio/adentro)
 // con el número de botón, carril de fuelle y carril de bajos.
 import * as T from './theory.js';
-import { getTuning, bassNumber } from './instrument.js';
+import { TUNING, bassNumber } from './instrument.js';
 import { METERS, ticksPerMeasure } from './rhythm.js';
 import { layoutVoice, songKey } from './song.js';
 
@@ -27,7 +27,7 @@ const stepOf = (n, midi) => {
 };
 
 export function renderScore(container, song, { onSelect, showStaff = true, lang = 'es' } = {}) {
-  const tuning = getTuning(song.tuningId);
+  const tuning = TUNING;
   const key = songKey(song);
   const tpm = ticksPerMeasure(song.meter), tpb = METERS[song.meter].ticksPerBeat;
   const ppt = song.meter === '6/8' ? 24 : 15; // píxeles por tick

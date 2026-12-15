@@ -5,7 +5,6 @@
 
 export const METERS = {
   '2/4': { beats: 2, beatType: 4, ticksPerBeat: 4, divisions: 4, label: '2/4 (paseo, son)' },
-  '4/4': { beats: 4, beatType: 4, ticksPerBeat: 4, divisions: 4, label: '4/4' },
   '6/8': { beats: 2, beatType: 8, ticksPerBeat: 3, divisions: 2, label: '6/8 (merengue, puya)' },
 };
 // ticksPerBeat: subdivisiones del pulso (semicorcheas en x/4, corcheas en 6/8).

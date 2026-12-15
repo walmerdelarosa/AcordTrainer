@@ -1,6 +1,6 @@
 // Modelo del acordeón diatónico de 3 hileras (31 botones + 12 bajos).
-// Base: Cinco Letras (B♭–E♭–A♭), mapa "Cerrando / Abriendo" de un Corona III.
-// Las demás afinaciones se obtienen por transposición.
+// Afinación Cinco Letras (B♭–E♭–A♭), mapa "Cerrando / Abriendo" de un Corona III.
+// La app cubre solo este acordeón; las canciones de otras afinaciones se adaptan (adapt.js).
 //
 // Convenciones:
 //  - Botón 1 = el de arriba (cerca de la barbilla); la altura sube hacia abajo.
@@ -43,41 +43,18 @@ const BASS_BASE = [
   [1, 0, 10, 5], [1, 1, 10, 5], [1, 2, 3, 10], [1, 3, 3, 10], [1, 4, 8, 3], [1, 5, 8, 3],
 ];
 
-// offset = semitonos respecto a Cinco Letras (solo cambia la clase de nota; el registro es aproximado).
-export const TUNINGS = [
-  { id: 'cinco-letras', name: 'Cinco Letras', rows: 'B♭ – E♭ – A♭', es: 'Si♭ – Mi♭ – La♭', offset: 0, group: 'fabrica', pref: 'flat',
-    note: 'Estándar del vallenato y la cumbia.' },
-  { id: 'adg', name: 'ADG', rows: 'A – D – G', es: 'La – Re – Sol', offset: -1, group: 'fabrica', pref: 'sharp',
-    note: 'Brillante; muy usada en vallenato moderno y comercial.' },
-  { id: 'gcf', name: 'GCF', rows: 'G – C – F', es: 'Sol – Do – Fa', offset: -3, group: 'fabrica', pref: 'flat',
-    note: 'Grave y dulce; preferida en música sabanera y cumbia tradicional.' },
-  { id: 'cuatro-letras', name: 'Cuatro Letras', rows: 'F – B♭ – E♭', es: 'Fa – Si♭ – Mi♭', offset: -5, group: 'fabrica', pref: 'flat',
-    note: 'Grave y profunda, para voces de tesitura baja.' },
-  { id: 'ead', name: 'EAD', rows: 'E – A – D', es: 'Mi – La – Re', offset: -6, group: 'fabrica', pref: 'sharp',
-    note: 'Menos común en tarima; timbre grave intermedio.' },
-  { id: 'simila', name: 'Simila', rows: 'B – E – A', es: 'Si – Mi – La', offset: 1, group: 'taller', pref: 'sharp',
-    note: 'Cinco Letras subido medio tono.' },
-  { id: 'lluvia', name: 'Lluvia', rows: 'C♯ – F♯ – B', es: 'Do♯ – Fa♯ – Si', offset: 3, group: 'taller', pref: 'sharp',
-    note: 'Alta y cristalina.' },
-  { id: 'colibri', name: 'Colibrí', rows: 'E♭ – A♭ – D♭', es: 'Mi♭ – La♭ – Re♭', offset: 5, group: 'taller', pref: 'flat',
-    note: 'Muy aguda.' },
-  { id: 'gcf-alzao', name: 'GCF Alzao / ADG medio tono abajo', rows: 'G♯ – C♯ – F♯ (= A♭ – D♭ – G♭)', es: 'Sol♯ – Do♯ – Fa♯', offset: -2, group: 'taller', pref: 'sharp',
-    note: 'GCF subido medio tono. Suena igual que un ADG bajado medio tono (A♭–D♭–G♭): son la misma afinación con distinto nombre.' },
-  { id: 'cfbb', name: 'C – F – B♭', rows: 'C – F – B♭', es: 'Do – Fa – Si♭', offset: 2, group: 'taller', pref: 'flat',
-    note: 'GCF transportado para ganar proyección.' },
-  { id: 'dgc', name: 'D – G – C', rows: 'D – G – C', es: 'Re – Sol – Do', offset: 4, group: 'taller', pref: 'sharp',
-    note: 'ADG transportado a Re–Sol–Do.' },
-];
+/** El acordeón de la app. Se conserva como objeto porque las funciones lo reciben ("tuning"). */
+export const TUNING = { id: 'cinco-letras', name: 'Cinco Letras', rows: 'B♭ – E♭ – A♭', es: 'Si♭ – Mi♭ – La♭', pref: 'flat' };
+/** Compatibilidad con canciones guardadas: cualquier id devuelve el Cinco Letras. */
+export const getTuning = () => TUNING;
 
-export const getTuning = (id) => TUNINGS.find((t) => t.id === id) || TUNINGS[0];
-
-/** Tónica (clase de nota) de cada hilera para una afinación. Afuera, medio, adentro. */
-export function rowKeys(tuning) {
-  return [10, 3, 8].map((pc) => (pc + tuning.offset + 120) % 12);
+/** Tónica (clase de nota) de cada hilera: afuera Si♭, medio Mi♭, adentro La♭. */
+export function rowKeys() {
+  return [10, 3, 8];
 }
 
-/** Lista de botones de la mano derecha para una afinación. */
-export function buttons(tuning) {
+/** Lista de botones de la mano derecha. */
+export function buttons() {
   const out = [];
   for (const row of ROWS) {
     BASE[row.id].forEach(([push, pull, aux], i) => {
@@ -87,22 +64,22 @@ export function buttons(tuning) {
         rowIndex: ROWS.indexOf(row),
         index: i + 1,
         aux: !!aux,
-        push: push + tuning.offset,
-        pull: pull + tuning.offset,
+        push,
+        pull,
       });
     });
   }
   return out;
 }
 
-export function bassButtons(tuning) {
+export function bassButtons() {
   return BASS_BASE.map(([col, row, push, pull]) => ({
     id: `bajo-${col}-${row}`,
     col,
     row,
     kind: row % 2 === 0 ? 'bajo' : 'acorde',
-    push: (push + tuning.offset + 120) % 12,
-    pull: (pull + tuning.offset + 120) % 12,
+    push,
+    pull,
   }));
 }
 
