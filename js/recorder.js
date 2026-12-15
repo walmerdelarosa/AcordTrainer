@@ -7,7 +7,7 @@
 import { buttons, bassButtons, getTuning, bassNumber } from './instrument.js';
 import { createKeyboard } from './keyboard.js';
 import { audioCtx } from './audio.js';
-import { sampler, loadedSamples, PACK_URL } from './sampler.js';
+import { sampler, loadedSamples, PACK_URL, SOURCES } from './sampler.js';
 import { processTake, midiName, pcName } from './sampleproc.js';
 import { putSample, listSamples, clearSamples } from './samplestore.js';
 import { wavEncode, zipStore } from './zip.js';
@@ -98,6 +98,10 @@ export function mountRecorder(main, state) {
   // ---- Estado del sonido ----
   const showSrc = () => {
     const c = sampler.counts, local = loadedSamples().filter((s) => s.origin === 'local').length;
+    if (sampler.source !== 'mio') {
+      q('.src-info').textContent = `La app está sonando con «${SOURCES[sampler.source]}». Para oír tus grabaciones en la botonera y la práctica, elige Sonido: Mi acordeón arriba. Aquí puedes grabar igual.`;
+      return;
+    }
     q('.src-info').textContent = sampler.count
       ? `Sonido de la app: ${c.melodia} pitos, ${c.bajo} bajos y ${c.acorde} acordes grabados (${local} de este navegador). Un botón sin grabar suena con la grabación más cercana, transpuesta.`
       : 'La app todavía no tiene sonido: suena solo con lo que grabes aquí.';
