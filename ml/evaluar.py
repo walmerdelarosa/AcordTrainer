@@ -3,7 +3,7 @@
 Evaluar:     python ml/evaluar.py ml/runs/<fecha>/mejor.pt --reales ml/datos/reales
 Transcribir: python ml/evaluar.py ml/runs/<fecha>/mejor.pt --audio cancion.mp4 [--csv salida.csv]
 
-Como la app, primero mide la afinación de la grabación y la compensa si se aleja de La 440.
+Como la app, primero mide la afinación de la grabación (con la red) y la compensa si se aleja de La 440.
 
 --reales: carpeta con pares <nombre>.(mp4|wav|…) + <nombre>.csv (CSV de la app, corregido a mano).
 Reporta F1 por nota (ataque a ±80 ms, porque el CSV viene ajustado al compás; con la misma clase de nota, porque la app lleva cada nota
@@ -16,7 +16,7 @@ import csv
 import numpy as np
 import torch
 
-from afinacion import a_la_440
+from afinacion import correcciones_con_red, remuestrear, velocidad
 from comun import SR, cargar_audio, features
 from decodificar import UMBRALES, f1_bajos, f1_notas, mano_izquierda, notas
 from entrenar import TOL_REAL, cargar_reales, predecir
@@ -55,12 +55,19 @@ def main():
             print(f'{"PROMEDIO":40s} notas F1 {np.mean([r[1] for r in filas]):.3f} · bajos F1 {np.nanmean([r[4] for r in filas]):.3f}')
 
     if a.audio:
-        x, t, v = a_la_440(cargar_audio(a.audio), SR)
-        print(f'Afinación de la grabación: {t["cents"]:+.1f} cents (confianza {t["conf"]:.2f})' + (', corregida' if v != 1 else ', sin corregir'))
-        p = predecir(net, features(x), 'cpu')
+        x = cargar_audio(a.audio)
+
+        def salidas_de(y):
+            return predecir(net, features(y), 'cpu')
+        cm, cl, t = correcciones_con_red(x, SR, salidas_de)
+        print(f'Afinación (con la red): melodía {cm:+.1f} cents, bajos {cl:+.1f} cents (0 = sin corregir)')
+        vm, vl = velocidad(cm), velocidad(cl)
+        p = salidas_de(remuestrear(x, vm))
         # tiempos del audio corregido → reloj del audio original
-        ns = [(s * v, e * v, m, c) for s, e, m, c in notas(p['frame'], p['onset'], u)]
-        lh = [dict(ev, start=ev['start'] * v, end=ev['end'] * v) for ev in mano_izquierda(p['lh'], p['lh_onset'], u)]
+        ns = [(s * vm, e * vm, m, c) for s, e, m, c in notas(p['frame'], p['onset'], u)]
+        if cl != cm:
+            p = salidas_de(remuestrear(x, vl))
+        lh = [dict(ev, start=ev['start'] * vl, end=ev['end'] * vl) for ev in mano_izquierda(p['lh'], p['lh_onset'], u)]
         out = a.csv or a.audio.rsplit('.', 1)[0] + '.modelo.csv'
         with open(out, 'w', newline='') as f:
             w = csv.writer(f)
