@@ -106,7 +106,6 @@ export function mountPractice(main, state, F) {
           <label>Vista de la botonera <select name="orient"><option value="vertical">Como el acordeón</option><option value="horizontal">Como teclado de PC</option></select></label>
           <label>Teclado del PC <select name="rot"><option value="normal">Derecho, como siempre</option><option value="right">Girado 90° a la derecha (Q arriba)</option><option value="left">Girado 90° a la izquierda (P arriba)</option><option value="custom">Personalizado</option></select></label>
           <p class="muted small">La gracia es el tiempo que espera la app después de mover el fuelle antes de tomar la nota del botón que sigue presionado. Si sueltas el botón dentro de ese tiempo, no suena ni cuenta como error (en el acordeón real tampoco sonaría).</p>
-          <label class="mic-only">Detector <select name="algo"><option value="salience">Espectral (tolera los bajos)</option><option value="yin">YIN (solo melodía)</option></select></label>
           <label class="mic-only">Sensibilidad <input type="range" name="rms" min="0.002" max="0.05" step="0.001" value="0.01"></label>
           <label class="check mic-only"><input type="checkbox" name="octave" checked> Aceptar la nota en cualquier octava</label>
         </div>
@@ -449,7 +448,7 @@ export function mountPractice(main, state, F) {
     const an = actx.createAnalyser(); an.fftSize = 4096;
     src.connect(hp).connect(an);
     const buf = new Float32Array(an.fftSize);
-    const det = createDetector(q('[name=algo]').value, { sampleRate: actx.sampleRate, minRms: +q('[name=rms]').value });
+    const det = createDetector({ sampleRate: actx.sampleRate, minRms: +q('[name=rms]').value });
     const tr = new NoteTracker({ minNoteSec: 0.08 });
     let lastAccepted = -1;
     const latencySec = an.fftSize / actx.sampleRate / 2 + 0.08;

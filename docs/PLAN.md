@@ -27,34 +27,13 @@ Creado por Walmer De la Rosa Guerrero.
 7. **Teclado del PC.** Se usa la posición física de la tecla (funciona con distribución latinoamericana, de España o de EE. UU.). Las filas QWERTY son las hileras; la mano izquierda maneja el fuelle con el espacio.
 8. **Todo en el dispositivo.** Sin servidor: privacidad (importante si hay menores usando el micrófono) y hosting gratis en GitHub Pages.
 
-## Motor de pitch: estado y cómo afinarlo
+## Detección de notas (dic. 2026)
 
-Dos detectores con la misma interfaz (`detect(frame) → { freq, clarity, rms }`):
-
-- **YIN**: excelente con el acordeón solo. Falla con acompañamiento.
-- **Saliencia armónica**: busca la fundamental que explica más armónicos, prefiere la voz aguda (melodía) y corrige la octava cuando el **trémolo** anula la fundamental por batido (se revisan los armónicos impares de la octava de abajo).
-
-Resultados con señales sintéticas (`node tools/eval-pitch.mjs`), % de cuadros con la nota exacta:
-
-| Escenario | YIN | Saliencia |
-|---|---|---|
-| Acordeón solo, trémolo | 99.7 | 99.1 |
-| + bajos de la mano izquierda | 72.7 | 99.1 |
-| + caja y guacharaca | 96.9 | 99.2 |
-| Conjunto + ruido 15 dB | 57.7 | 99.2 |
-| Conjunto + ruido 5 dB | 7.1 | 99.2 |
-
-Mano izquierda (eventos con tipo y nota correctos, progresión I–IV–V–I): **85 %** con bajos solos o con conjunto a 15 dB; **79 %** a 5 dB. La caja agrega ataques de más en la banda grave.
-
-Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir 3:2 a tempos extremos (≈180). El panel de canción tiene botones ×2, ÷2, ×1,5 y ÷1,5 para corregirlo.
-
-**Limitación importante:** las señales sintéticas no reemplazan grabaciones reales. Pasos para afinarlo de verdad:
-
-1. **Corpus etiquetado.** 20–30 fragmentos reales (videos de referencia, grabaciones propias) con las notas anotadas a mano (CSV: inicio, fin, nota). La app ya exporta CSV: se corrige el CSV y queda como referencia.
-2. **Evaluación con audio real.** Extender `eval-pitch.mjs` para leer WAV + CSV y reportar F1 por nota y errores de octava.
-3. **Ajuste de parámetros** (`oddRatio`, `melodyBias`, `harmonicDecay`, `minClarity`, `minNoteSec`) con barrido automático sobre ese corpus.
-4. **Voz cantada.** En vallenato la voz suele ir más alta que el acordeón. Cuando haya canto, el sesgo hacia la voz aguda la puede confundir con la melodía. *Abordado con el modelo neuronal (ver abajo), entrenado con voces reales separadas con Demucs.*
-5. **Notas simultáneas.** Hoy se extrae una sola línea melódica. Las terceras y sextas paralelas (muy típicas) requieren un detector polifónico.
+- **Sacar de un video** usa solo la red neuronal (`js/pitch/neural.js`, ver más abajo). Los detectores clásicos (saliencia armónica, YIN fuera de línea, detector de bajos `bass.js`) y su limpieza se retiraron: la red ganó o empató en las 5 canciones de la prueba a oído.
+- **Practicar con el micrófono** usa YIN en tiempo real (`js/pitch/yin.js` + `tracker.js`): es más estable que el espectral con micrófonos distintos.
+- La afinación de la grabación se corrige siempre (`js/pitch/tuning.js`).
+- Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir 3:2 a tempos extremos (≈180). El panel de canción tiene botones ×2, ÷2, ×1,5 y ÷1,5 para corregirlo.
+- Pendiente: notas simultáneas (terceras y sextas paralelas). La red ya las detecta; la app se queda con la voz aguda.
 
 ## Sonido
 
@@ -78,32 +57,11 @@ Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra
 - Teclado del PC girado 90°: a la derecha, Q arriba (Q = botón 1 de afuera, W = botón 2); a la izquierda, P arriba (P = botón 1, O = botón 2). La vista del acordeón no se voltea; solo cambian las letras. Opción aparte para que la fila Q sea la hilera de adentro.
 - Calentamientos del curso básico: ejercicios 1 (traslados verticales), 2 (traslados entre hileras), 3/9 (escala con repeticiones) y 7 (agilidad), con el dedo de cada nota (`js/warmups.js`). Faltan por pasar los ejercicios 4, 5, 6, 8 y 10 (intervalos y posiciones) con su digitación.
 
-## Reconocimiento de canciones: limpieza y relleno (dic. 2026)
+## Relleno de huecos por repetición (dic. 2026)
 
-`js/pitch/refine.js`, después de `foldToInstrument(cleanNotes(...))` y solo con los detectores clásicos:
+`js/pitch/refine.js`, sobre la melodía de la red: une notas partidas y, donde falta acordeón, busca con el cromagrama los desfases con mayor autosimilitud de la canción, alinea por tramos de 3 s y copia lo que suena en otra repetición si el parecido local supera la base de la canción y la nota tiene energía en el hueco. Las notas copiadas se guardan con `pred: 'repeticion'`, se ven en morado y se confirman en el editor.
 
-- **¿Suena a acordeón?** Regresión logística sobre 5 rasgos por nota: desviación del tono en cents (vibrato), distancia bajo MIDI 72, claridad, fracción de cuadros en el tono y log-duración. Pesos ajustados con el banco sintético. Umbral por fuerza: suave 0,28, normal 0,4, fuerte 0,55.
-- **Ruido que queda tras el filtro**:
-  - unión de pedazos;
-  - absorción de saltos a armónicos: una nota a +7 o +4 semitonos, o la misma nota, justo después de otra que sigue sonando en el espectro;
-  - filtro de escala cuando la canción se ajusta bien a una escala mayor.
-- **Relleno**:
-  - re-escucha del hueco con umbral bajo;
-  - repetición por cromagrama: desfases con mayor autosimilitud, alineación por tramos de 3 s y aceptación si el parecido local supera la base de la canción. Cada nota copiada debe tener energía en el hueco;
-  - rescate de notas filtradas que la repetición confirma.
-- **Marcado**: las notas predichas se guardan con `pred` (`'repeticion'` o `'reescucha'`) y se ven en morado. Se pueden confirmar en el editor.
-
-**Medición en el banco sintético.** 12 canciones por banco. La estructura es A B A B. El acordeón viene de las muestras reales; la voz es sintética, con vibrato, y canta en las secciones 2–3. Hay caja, guacharaca y mano izquierda. Precisión de nota: inicio ±80 ms y misma clase de nota.
-
-| Banco | Sin refinar (P / R / F1) | Con limpieza y relleno (P / R / F1) | Notas de voz que se cuelan |
-|---|---|---|---|
-| semilla 7 | 0,26 / 0,37 / 0,30 | 0,37 / 0,33 / 0,34 | 193 → 59 |
-| semilla 99 | 0,34 / 0,51 / 0,40 | 0,52 / 0,50 / 0,50 | 182 → 33 |
-
-**Limitaciones:**
-- Son números sintéticos, así que faltan pruebas con grabaciones reales.
-- Solo 35–40 % de las notas predichas aciertan dentro de ±80 ms. Por eso se marcan y no se dan por buenas.
-- La mayoría de lo que falta son notas que el detector nunca ve bajo la voz. Para eso la vía es la red neuronal entrenada con voz mezclada.
+El clasificador "¿suena a acordeón?", el filtro de escala, la absorción de armónicos y la re-escucha eran para los detectores clásicos y se retiraron con ellos (su medición en el banco sintético está en el historial de git).
 
 ## Pendiente de validar con un acordeonero
 
