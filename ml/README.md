@@ -47,6 +47,13 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
    ```
    Guarda en `ml/runs/<fecha>/` el mejor modelo (`mejor.pt`), el último (`ultimo.pt`) y `registro.csv` con la pérdida y el F1 cada 1 000 pasos. Por defecto son 40 000 pasos; puedes cortarlo con Ctrl+C y usar `mejor.pt`, o seguir otro día con `--continuar ml/runs/<fecha>/ultimo.pt`.
 
+   **Si ya tienes un modelo entrenado, sigue desde él** en lugar de empezar de cero: aprende las mezclas nuevas en menos pasos.
+   ```powershell
+   $env:PYTHONUTF8=1
+   python ml/entrenar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion --continuar ml\runs\20261214-0228\mejor.pt --lr 1e-3 --pasos 40000
+   ```
+   Cada 1 000 pasos verás dos validaciones: la normal y la **difícil** (voz fuerte y una guitarra o un bajo eléctrico en todas las mezclas), con su exhaustividad. La difícil es la que se parece a las canciones donde la red pierde notas. El mejor modelo se elige con las dos. Al final busca tres juegos de umbrales (sensibilidad baja, normal y alta) y los guarda en `mejor.pt`; `exportar.py` los pasa a la app.
+
 6. **Mide con canciones reales.**
    ```bash
    python ml/evaluar.py ml/runs/<fecha>/mejor.pt --reales ml/datos/reales
@@ -90,6 +97,21 @@ python ml/afinacion.py "C:\ruta\cancion.mp4" --modelo ml\runs\<fecha>\mejor.pt
 | `--trabajadores` | núcleos − 1 | Procesos que generan mezclas. Si la GPU está ociosa (`nvidia-smi` muestra bajo uso), el cuello de botella es la CPU: súbelo. |
 | `--seg` | 6 | Duración de cada mezcla en segundos. |
 | `--pasos` | 40000 | Duración del entrenamiento. |
+| `--continuar` | — | Sigue desde un `.pt` (toma su ancho). Úsalo con `--lr 1e-3`. |
+| `--distractores` | — | Carpeta con pistas **sin acordeón** (guitarra, bajo eléctrico, piano…) que el modelo debe ignorar. No uses el stem "bass" de Demucs: en vallenato suele traer los bajos del acordeón. |
+| `--paciencia` | 0 | Para antes si la validación no mejora en tantas validaciones seguidas (0 = nunca). |
+
+### Qué trae cada mezcla (versión 3 de los aumentos)
+
+- **Desafinación leve:** toda la mezcla corrida unos cents (normalmente menos de ±30, a veces hasta ±40) y cada nota ±4 cents. Es lo que queda después de que la app corrige la afinación; más allá de ±50 una nota se confunde con la del lado, así que no se usa.
+- **Otros acordeones:** en 4 de cada 10 mezclas, una lengüeta de trémolo extra 8–25 cents por encima (o, a veces, por debajo) de cada nota de la melodía, y en todas una pequeña diferencia de afinación entre la caja de los bajos y la de la melodía. Las grabaciones reales lo mostraron (ver "Afinación de la grabación").
+- **Voz:** en el 85 % de las mezclas, y en 4 de cada 10 de esas, fuerte (4–12 dB por encima del acordeón).
+- **Instrumentos que estorban:** guitarra rasgueada y bajo eléctrico sintéticos que siguen la armonía del bajo del acordeón (cada uno en el 35 % de las mezclas).
+- **Grabación:** sala, ecos de parlante, ecualización de celular, ruido, compresión tipo MP3 de baja calidad y saturación.
+
+Para escuchar las mezclas difíciles: `python ml/sintetizar.py --paquete samples/cinco-letras --voces ml/datos/voces --dificil -n 5`.
+
+Los rasgos (espectrograma) se calculan en la GPU, así los procesos de la CPU solo arman mezclas.
 
 ## Qué predice el modelo
 

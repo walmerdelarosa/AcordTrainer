@@ -70,6 +70,25 @@ def features(x):
     return np.log(spec + LOG_EPS).astype(np.float32)
 
 
+_FB_T = {}
+
+
+def features_torch(x):
+    """Lo mismo que features() pero para un lote en la GPU: x [B, n] (tensor) → [B, T, N_BINS].
+    Así los procesos que generan mezclas no gastan CPU en la FFT (es la mitad de su trabajo)."""
+    import torch
+    dev = x.device
+    if dev not in _FB_T:
+        _FB_T[dev] = (torch.from_numpy(filterbank()).to(dev).T.contiguous(),
+                      torch.from_numpy(hann(N_FFT)).float().to(dev))
+    fb, win = _FB_T[dev]
+    x = x.float()
+    x = x / (x.pow(2).mean(dim=1, keepdim=True).sqrt() + 1e-9) * TARGET_RMS
+    X = torch.stft(x, N_FFT, HOP, window=win, center=True, pad_mode='constant', return_complex=True)
+    mag = X.abs().transpose(1, 2) / (N_FFT / 2)          # [B, T, F]
+    return torch.log(mag @ fb + LOG_EPS)
+
+
 def n_frames(n_samples):
     return 1 + (n_samples + 2 * (N_FFT // 2) - N_FFT) // HOP
 
