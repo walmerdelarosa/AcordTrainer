@@ -42,6 +42,7 @@ export function mountVideo(main, state) {
         <label class="chk" title="Quita notas que suenan a voz u otro instrumento: vibrato, registro agudo, tono inestable, fuera de la escala"><input type="checkbox" name="filtrar" checked> Quitar lo que no suena a acordeón</label>
         <label class="chk" title="Donde falta acordeón (tapado por la voz), vuelve a escuchar con más sensibilidad y copia la misma parte de otra repetición de la canción"><input type="checkbox" name="rellenar" checked> Rellenar huecos (predicción)</label>
         <label>Limpieza <select name="fuerza"><option value="suave">Suave</option><option value="normal" selected>Normal</option><option value="fuerte">Fuerte</option></select></label>
+        <label class="sens" hidden title="Cuántas notas se atreve a marcar la red. Alta: más notas (también más equivocadas); Baja: menos, pero más seguras.">Sensibilidad <select name="sens"><option value="baja">Baja</option><option value="normal" selected>Normal</option><option value="alta">Alta</option></select></label>
         <label title="Muchas grabaciones viejas no están en La 440 porque la cinta corría más rápido o más lento. La app mide cuánto se corrió y lo compensa antes de buscar las notas.">Afinación <select name="afin"><option value="auto" selected>Corregir la de la grabación</option><option value="no">Dejarla como está</option></select></label>
       </div>
       <p class="status muted">Se procesa en tu dispositivo, no se sube a ningún lado. Sirve un video grabado con el celular. Los enlaces de YouTube no se pueden leer desde el navegador.</p>
@@ -63,6 +64,10 @@ export function mountVideo(main, state) {
     opt.title = v ? `Validación: F1 notas ${(+v.notas).toFixed(2)}, bajos ${(+v.bajos).toFixed(2)}` : '';
     q('[name=algo]').prepend(opt);
     q('[name=algo]').value = 'neural';
+    // La sensibilidad solo aplica a la red, y solo si el modelo trae los tres juegos de umbrales
+    const sens = q('.sens'), show = () => { sens.hidden = !cfg.umbrales_perfiles || q('[name=algo]').value !== 'neural'; };
+    q('[name=algo]').addEventListener('change', show);
+    show();
   });
 
   q('input[type=file]').onchange = (e) => {
@@ -104,19 +109,18 @@ export function mountVideo(main, state) {
       const tun = estimateTuning(samples, ANALYSIS_SR);
       // Corrección de cada mano (cents; 0 = sin corregir). Con los detectores clásicos, la del espectro.
       let fix = { mel: 0, lh: 0 }, afinTxt;
-      if (algo === 'neural' && auto) {
-        // Con la red se afina con la red y por mano: el espectro se equivoca con trémolos
-        // asimétricos, y la caja de los bajos puede estar afinada distinto de la de la melodía.
-        setP(0.06, 'Afinando con la red…');
-        const r = await tuneNeural(samples, ANALYSIS_SR, tun.conf >= MIN_CONF ? tun.cents : 0, { onProgress: (p) => setP(0.06 + p * 0.02) });
-        const use = (h) => (Math.abs(h.cents) >= MIN_CORRECT && h.score > h.score0 ? h.cents : 0);
-        fix = { mel: use(r.mel), lh: use(r.lh) };
-        const txt = (h, f) => `${fmtCents(h.cents)}${f ? '' : Math.abs(h.cents) < MIN_CORRECT ? ' (La 440)' : ' (sin corregir)'}`;
-        afinTxt = Math.abs(r.mel.cents - r.lh.cents) < MIN_CORRECT
-          ? ` Afinación detectada con la red: ${txt(r.mel, fix.mel)}${fix.mel ? ', corregida' : ''}.`
-          : ` Afinación detectada con la red: melodía ${txt(r.mel, fix.mel)}, bajos ${txt(r.lh, fix.lh)}${fix.mel || fix.lh ? '; se corrige cada mano por separado' : ''}.`;
+      if (algo === 'neural' && auto && shouldCorrect(tun)) {
+        // Los cents los mide el espectro; la red decide en cada mano si corregir le ayuda
+        // (trémolos asimétricos, caja de los bajos afinada distinto).
+        setP(0.06, 'Comprobando la afinación con la red…');
+        fix = await tuneNeural(samples, ANALYSIS_SR, tun.cents, { onProgress: (p) => setP(0.06 + p * 0.02) });
+        const c = fmtCents(tun.cents);
+        afinTxt = fix.mel && fix.lh ? ` Afinación detectada: ${c}, corregida.`
+          : fix.mel ? ` Afinación detectada: ${c}; corregida en la melodía (los bajos se oyen mejor sin corregir).`
+          : fix.lh ? ` Afinación detectada: ${c}; corregida en los bajos (la melodía se oye mejor sin corregir).`
+          : ` Afinación detectada: ${c}; sin corregir (la red la reconoce mejor así).`;
       } else {
-        const corr = auto && shouldCorrect(tun);
+        const corr = auto && shouldCorrect(tun); // detectores clásicos, o diferencia muy pequeña
         if (corr) fix = { mel: tun.cents, lh: tun.cents };
         afinTxt = tun.conf < MIN_CONF ? ' Afinación: no se pudo medir.'
           : Math.abs(tun.cents) < MIN_CORRECT ? ` Afinación detectada: ${fmtCents(tun.cents)} (prácticamente La 440).`
@@ -129,10 +133,10 @@ export function mountVideo(main, state) {
       if (algo === 'neural') {
         setP(0.08, 'Cargando el modelo y escuchando melodía y bajos… (la primera vez descarga unos 15 MB)');
         const two = Math.abs(fix.mel - fix.lh) >= MIN_CORRECT; // cada mano con su afinación: dos pasadas
-        ({ notes: raw, bass } = await analyzeNeural(audio, ANALYSIS_SR, { onProgress: (p) => setP(0.08 + p * (two ? 0.44 : 0.87)) }));
+        ({ notes: raw, bass } = await analyzeNeural(audio, ANALYSIS_SR, { perfil: q('[name=sens]').value, onProgress: (p) => setP(0.08 + p * (two ? 0.44 : 0.87)) }));
         if (two) {
           setP(0.52, 'Escuchando los bajos con su propia afinación…');
-          ({ bass } = await analyzeNeural(fix.lh ? resampleSpeed(samples, speedLh) : samples, ANALYSIS_SR, { onProgress: (p) => setP(0.52 + p * 0.43) }));
+          ({ bass } = await analyzeNeural(fix.lh ? resampleSpeed(samples, speedLh) : samples, ANALYSIS_SR, { perfil: q('[name=sens]').value, onProgress: (p) => setP(0.52 + p * 0.43) }));
         }
       } else {
         setP(0.08, 'Buscando la melodía…');

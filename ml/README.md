@@ -50,9 +50,9 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
    **Si ya tienes un modelo entrenado, sigue desde él** en lugar de empezar de cero: aprende las mezclas nuevas en menos pasos.
    ```powershell
    $env:PYTHONUTF8=1
-   python ml/entrenar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion --continuar ml\runs\20261214-0228\mejor.pt --lr 1e-3 --pasos 40000
+   python ml/entrenar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion --continuar ml\runs\<fecha>\mejor.pt --lr 1e-3 --pasos 20000
    ```
-   Cada 1 000 pasos verás dos validaciones: la normal y la **difícil** (voz fuerte y una guitarra o un bajo eléctrico en todas las mezclas), con su exhaustividad. La difícil es la que se parece a las canciones donde la red pierde notas. El mejor modelo se elige con las dos. Al final busca tres juegos de umbrales (sensibilidad baja, normal y alta) y los guarda en `mejor.pt`; `exportar.py` los pasa a la app.
+   Siguiendo desde un modelo, la validación difícil deja de subir hacia los 15 000–20 000 pasos (corrida del 14 dic.: 0,55 → 0,61), así que 20 000 bastan (unas 2 h en la RTX 4050). Cada 1 000 pasos verás dos validaciones: la normal y la **difícil** (voz fuerte y una guitarra o un bajo eléctrico en todas las mezclas), con su exhaustividad. La difícil es la que se parece a las canciones donde la red pierde notas. El mejor modelo se elige con las dos. Al final busca tres juegos de umbrales (sensibilidad baja, normal y alta) y los guarda en `mejor.pt`; `exportar.py` los pasa a la app.
 
 6. **Mide con canciones reales.**
    ```bash
@@ -82,7 +82,7 @@ python ml/afinacion.py "C:\ruta\cancion.mp4"
 
 El acordeón vallenato de tres voces tiene trémolo (una lengüeta afinada y otras dos unos 15–20 cents por debajo y por encima): la estimación busca el centro de ese grupo.
 
-**Con la red, la afinación la decide la red y por mano.** Si el trémolo de la grabación está cargado hacia arriba, el centro de los picos del espectro queda corrido; y en acordeones viejos la caja de los bajos puede estar afinada distinto de la de la melodía (en *Te vas de mí*: melodía −6, bajos +15 cents). La app prueba corrimientos alrededor de la estimación del espectro sobre tres tramos de 8 s, se queda con el que la red reconoce mejor para cada mano y, si difieren, analiza dos veces. Para verlo desde Python:
+**Con la red: el espectro mide y la red decide, en cada mano, si corregir.** La red no sirve para medir los cents: entrenada para tolerar desafinación, su confianza forma una meseta de 30–50 cents de ancho y, con el trémolo extra cargado hacia arriba de los aumentos v3, aprendió a preferir el audio subido unos 20 cents. Pero sí sirve para decidir si corregir le ayuda: la app compara su confianza sin corregir y corrigiendo, sobre tres tramos de 8 s, para la melodía y para los bajos por separado, porque en acordeones viejos la caja de los bajos puede estar afinada distinto. Si solo conviene en una mano, analiza dos veces. Para verlo desde Python:
 
 ```bash
 python ml/afinacion.py "C:\ruta\cancion.mp4" --modelo ml\runs\<fecha>\mejor.pt
@@ -101,10 +101,10 @@ python ml/afinacion.py "C:\ruta\cancion.mp4" --modelo ml\runs\<fecha>\mejor.pt
 | `--distractores` | — | Carpeta con pistas **sin acordeón** (guitarra, bajo eléctrico, piano…) que el modelo debe ignorar. No uses el stem "bass" de Demucs: en vallenato suele traer los bajos del acordeón. |
 | `--paciencia` | 0 | Para antes si la validación no mejora en tantas validaciones seguidas (0 = nunca). |
 
-### Qué trae cada mezcla (versión 3 de los aumentos)
+### Qué trae cada mezcla (versión 4 de los aumentos)
 
 - **Desafinación leve:** toda la mezcla corrida unos cents (normalmente menos de ±30, a veces hasta ±40) y cada nota ±4 cents. Es lo que queda después de que la app corrige la afinación; más allá de ±50 una nota se confunde con la del lado, así que no se usa.
-- **Otros acordeones:** en 4 de cada 10 mezclas, una lengüeta de trémolo extra 8–25 cents por encima (o, a veces, por debajo) de cada nota de la melodía, y en todas una pequeña diferencia de afinación entre la caja de los bajos y la de la melodía. Las grabaciones reales lo mostraron (ver "Afinación de la grabación").
+- **Otros acordeones:** en 4 de cada 10 mezclas, una lengüeta de trémolo extra 8–25 cents por encima o por debajo (mitad y mitad) de cada nota de la melodía, y en todas una pequeña diferencia de afinación entre la caja de los bajos y la de la melodía. Las grabaciones reales lo mostraron (ver "Afinación de la grabación").
 - **Voz:** en el 85 % de las mezclas, y en 4 de cada 10 de esas, fuerte (4–12 dB por encima del acordeón).
 - **Instrumentos que estorban:** guitarra rasgueada y bajo eléctrico sintéticos que siguen la armonía del bajo del acordeón (cada uno en el 35 % de las mezclas).
 - **Grabación:** sala, ecos de parlante, ecualización de celular, ruido, compresión tipo MP3 de baja calidad y saturación.
