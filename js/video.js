@@ -34,7 +34,7 @@ export function mountVideo(main, state) {
       <div class="row-ctrls">
         <label class="btn">${icon('file')} Elegir video o audio<input type="file" accept="video/*,audio/*" hidden></label>
         <label>Título <input name="title" placeholder="Nombre de la canción"></label>
-        <label>Compás <select name="meter"><option value="2/4">2/4 (paseo, son)</option><option value="6/8">6/8 (merengue, puya)</option><option value="4/4">4/4</option></select></label>
+        <label>Compás <select name="meter"><option value="2/4">2/4 (paseo, son)</option><option value="6/8">6/8 (merengue, puya)</option></select></label>
         <label>Detector <select name="algo"><option value="salience">Con conjunto (caja, guacharaca, voz)</option><option value="yin">Acordeón solo</option></select></label>
         <button class="btn accent analyze" disabled>Analizar</button>
       </div>
@@ -150,7 +150,7 @@ export function mountVideo(main, state) {
         bass = await analyzeBass(audio, ANALYSIS_SR, { melodyFrames: r.frames, onProgress: (p) => setP(0.7 + p * 0.25) });
       }
       setP(0.97, 'Calculando tempo y tablatura…');
-      let melody = foldToInstrument(t, cleanNotes(raw));
+      let melody = cleanNotes(raw); // alturas tal como se oyen: songFromAnalysis las adapta al Cinco Letras
       let resumen = '', removed = [];
       const filtrar = q('[name=filtrar]').checked, rellenar = q('[name=rellenar]').checked;
       if (frames.length && (filtrar || rellenar)) {
@@ -164,7 +164,7 @@ export function mountVideo(main, state) {
       melody = toVideo(melody, speed);
       removed = toVideo(removed, speed);
       bass = toVideo(bass, algo === 'neural' ? speedLh : speed);
-      const song = songFromAnalysis({ title: q('[name=title]').value.trim() || file.name, tuningId: t.id, melody, bass, meter: q('[name=meter]').value, duration: decoded.duration });
+      const song = songFromAnalysis({ title: q('[name=title]').value.trim() || file.name, melody, bass, meter: q('[name=meter]').value, duration: decoded.duration });
       song.source = { file: file.name, cents: fix.mel, centsBass: fix.lh };
       state.song = song;
       setP(1, `Listo: ${song.notes.length} notas y ${song.bass.length} golpes de bajo, a unos ${Math.round(song.bpm)} pulsos por minuto. Revisa a oído: es una propuesta, se puede corregir nota por nota.${resumen}${afinTxt}`);

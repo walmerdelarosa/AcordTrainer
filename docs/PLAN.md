@@ -6,7 +6,7 @@ Creado por Walmer De la Rosa Guerrero.
 
 | Fase | Estado | Contenido |
 |---|---|---|
-| 0. Modelo del instrumento | ✅ | Mapa de 31 botones (cerrando/abriendo) transcrito del método de referencia; 11 afinaciones por transposición; 12 bajos; digitación automática. |
+| 0. Modelo del instrumento | ✅ | Mapa de 31 botones (cerrando/abriendo) transcrito del método de referencia; solo Cinco Letras (dic. 2026); 12 bajos; digitación automática; las canciones de otras afinaciones se transportan (`adapt.js`). |
 | 1. Teoría | ✅ base | 14 lecciones, explorador de escalas/acordes/intervalos, teclado con sonido, progreso local. |
 | 2. Micrófono | ✅ base | Práctica guiada con detección de notas y afinador. |
 | 3. Video | ✅ base | Extracción de melodía, botón + fuelle, sincronía, velocidad, bucle A–B, CSV. |
@@ -18,7 +18,7 @@ Creado por Walmer De la Rosa Guerrero.
 
 ## Decisiones de diseño
 
-1. **Una sola botonera, muchas afinaciones.** Todas las afinaciones tienen la misma forma (hileras a una cuarta) y solo cambia la altura. Se guarda Cinco Letras y el resto se calcula con un desplazamiento en semitonos.
+1. **Un solo acordeón: Cinco Letras.** Desde dic. 2026 la app no ofrece otras afinaciones. Como todas tienen la misma forma (hileras a una cuarta), una canción grabada con otro acordeón se transporta al Cinco Letras: se busca el desplazamiento con menos notas sin botón, menos cambios de octava, bajos que existan y melodía en el mismo fuelle que el bajo; si ya se puede tocar tal cual, no se transporta. La red sí se sigue entrenando con las 11 afinaciones, para reconocer esas grabaciones.
 2. **Botones auxiliares por clase de nota.** El método de referencia usa el primer botón de cada hilera en cualquier octava (p. ej. el Si de Do mayor y el de la cromática de Do, una octava más arriba). La digitación los acepta así.
 3. **Digitación = camino de menor costo (Viterbi).** Se penaliza cambiar el fuelle (más que cambiar de hilera, como hace el método de referencia), saltar botones y usar auxiliares. Coincide con el método de referencia en Do mayor y en las escalas por hilera, pero en la cromática de Do solo en 7 de 13 notas (elige menos cambios de fuelle). Es una sugerencia, no una regla.
 4. **Comparación por clase de nota.** Muchos acordeones tienen una lengüeta una octava abajo; el detector "oye" esa octava, y eso es físicamente correcto. La app compara la clase de nota (Do, Re…) y la lleva a la octava disponible en el teclado.
@@ -58,7 +58,7 @@ Tempo: acierta entre 80 y 165 pulsos/min en pruebas sintéticas; puede confundir
 
 ## Sonido
 
-La app suena **solo con grabaciones del acordeón real**; el sintetizador se eliminó. La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) se publica en `samples/cinco-letras/` y se transpone a las otras afinaciones. Un botón sin grabar suena con la grabación más cercana; si un tipo (pitos, bajos o acordes) no tiene ninguna, no suena y la app avisa.
+La app suena **solo con grabaciones del acordeón real**; el sintetizador se eliminó. La página *Grabar mi acordeón* graba cada botón (31 pitos y 12 bajos, cerrando y abriendo), comprueba la nota (y su octava real, o la calidad del acorde), recorta, iguala el nivel y busca un bucle de sostenido con fundido. El paquete (WAV 32 kHz + `manifest.json`) del acordeón del autor está en `samples/cinco-letras/` y se usa para entrenar; la página suena con `samples/cinco-letras-afinado/` y, con *Sonido: Mis grabaciones*, con las tomas del usuario. Un botón sin grabar suena con la grabación más cercana; si un tipo (pitos, bajos o acordes) no tiene ninguna, no suena y la app avisa.
 
 Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra el retumbo, reducción de ruido entre armónicos, sostenido aplanado, bucle que respeta el latido del trémolo con fundido de 80 ms). La grabadora hace lo mismo al grabar, salvo la reducción de ruido, y rechaza las tomas donde el retumbo tapa la nota. Paquete completo (dic. 2026): los 86 sonidos, pulidos. Las 5 tomas que el retumbo tapaba se regrabaron con el portátil lejos del fuelle. La guacharaca y la caja del metrónomo siguen generadas por código.
 
@@ -107,10 +107,9 @@ Las grabaciones caseras se pulen con `tools/pulir-muestras.py` (paso alto contra
 
 ## Pendiente de validar con un acordeonero
 
-- [x] Octava real de los botones auxiliares en Cinco Letras, medida con un acordeón real (dic. 2026): el auxiliar de adentro suena Fa♯5 / Mi5 (una octava arriba de lo que decía el mapa; corregido en `BASE`). Los de afuera y del medio coinciden. Falta el registro absoluto de las otras afinaciones.
+- [x] Octava real de los botones auxiliares en Cinco Letras, medida con un acordeón real (dic. 2026): el auxiliar de adentro suena Fa♯5 / Mi5 (una octava arriba de lo que decía el mapa; corregido en `BASE`). Los de afuera y del medio coinciden.
 - [x] Bajos y acordes de Cinco Letras: coinciden con el mapa y con la tabla de referencia del instrumento; los 12 acordes son mayores. *(El primer reporte de la grabadora marcaba bajos "distintos" por un error de medición: el micrófono no capta la fundamental y se tomaba un armónico. Corregido con suma de armónicos.)*
 - [ ] Posible lengüeta una octava más grave en los pitos (acordeón de tres voces): confirmar con el fabricante o el afinador. La medición ya no la confunde con un error de octava.
-- [ ] Datos de las afinaciones de taller (nombres, transposiciones). La tabla dice que "Cinco Letras" viene de cinco caracteres en el cifrado, pero "Bb Eb Ab" tiene seis: verificar el origen del nombre.
 - [ ] Digitaciones sugeridas frente a las del método de referencia, sobre todo la cromática.
 - [ ] Unidad 6 (paseo, merengue, son, puya): compás, patrones de bajo, caja y guacharaca.
 

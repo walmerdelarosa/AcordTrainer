@@ -22,13 +22,13 @@ function geometryVertical(btns, showBass) {
   const pos = {};
   for (const b of btns) pos[b.id] = { x: COL_X[b.row], y: START_Y[b.row] + (b.index - 1) * 52 };
   const bass = {};
-  if (showBass) for (const b of bassButtons({ offset: 0 })) bass[b.id] = { x: 240 + b.col * 52, y: 125 + b.row * 56 };
+  if (showBass) for (const b of bassButtons()) bass[b.id] = { x: 240 + b.col * 52, y: 125 + b.row * 56 };
   return { pos, bass, w: showBass ? 340 : 200, h: 618, body: { x: 14, y: 8, w: 172, h: 600 }, bassBody: showBass ? { x: 206, y: 90, w: 120, h: 360 } : null };
 }
 
 function geometryBassOnly() {
   const bass = {};
-  for (const b of bassButtons({ offset: 0 })) bass[b.id] = { x: 36 + b.col * 50, y: 40 + b.row * 54 };
+  for (const b of bassButtons()) bass[b.id] = { x: 36 + b.col * 50, y: 40 + b.row * 54 };
   return { pos: {}, bass, w: 122, h: 340, body: null, bassBody: { x: 6, y: 10, w: 110, h: 322 } };
 }
 
@@ -43,7 +43,7 @@ function geometryHorizontal(btns, showBass, mirror, rowsFlip) {
     pos[b.id] = { x: mirror ? 640 - x : x, y: rowY[b.row] };
   }
   const bass = {};
-  if (showBass) bassButtons({ offset: 0 }).forEach((b) => {
+  if (showBass) bassButtons().forEach((b) => {
     const i = b.col * 6 + b.row;
     bass[b.id] = { x: 34 + i * 46 + (i >= 6 ? 14 : 0), y: 30 };
   });

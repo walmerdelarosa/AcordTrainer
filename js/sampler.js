@@ -10,10 +10,10 @@
 // mantenerse todo lo que se quiera.
 //
 // Fuentes, en este orden (la local reemplaza a la publicada si tienen el mismo id):
-//  1. Paquete publicado en el sitio: samples/<afinación>/manifest.json + WAV.
-//  2. Grabaciones propias guardadas en este navegador (samplestore.js).
-// Con "Acordeón afinado" se usa otro paquete publicado (samples/cinco-letras-afinado) y con
-// "Referencia sintetizada", un acordeón calculado en La 440 exacto (refsound.js).
+//  1. Paquete publicado en el sitio: samples/cinco-letras-afinado/manifest.json + WAV.
+//  2. Con "Mis grabaciones": las grabaciones propias guardadas en este navegador (samplestore.js).
+// Con "Referencia sintetizada" se usa un acordeón calculado en La 440 exacto (refsound.js).
+// samples/cinco-letras/ (el acordeón del autor) ya no suena en la página: queda para entrenar.
 
 import { listSamples } from './samplestore.js';
 import { buildReferenceBank } from './refsound.js';
@@ -22,15 +22,14 @@ import { buildReferenceBank } from './refsound.js';
  * Sonidos disponibles:
  *  - afinado: acordeón Cinco Letras afinado, grabado botón por botón (samples/cinco-letras-afinado),
  *    con trémolo de vallenato. Es el sonido por defecto de la página.
- *  - mio: las grabaciones del acordeón propio (samples/cinco-letras + las de este navegador).
+ *  - mio: las grabaciones propias de este navegador (Grabar mi acordeón); lo que falte suena con el afinado.
  *  - referencia: sintetizado en La 440 exacto, sin trémolo (refsound.js).
  */
-export const SOURCES = { afinado: 'Acordeón afinado', mio: 'Mi acordeón', referencia: 'Referencia sintetizada' };
-const PACKS = { afinado: 'samples/cinco-letras-afinado/manifest.json', mio: 'samples/cinco-letras/manifest.json' };
+export const SOURCES = { afinado: 'Acordeón afinado', mio: 'Mis grabaciones', referencia: 'Referencia sintetizada' };
+const PACK = 'samples/cinco-letras-afinado/manifest.json';
 let source = (() => { try { const v = JSON.parse(localStorage.getItem('acordeon:sonido')); return SOURCES[v] ? v : 'afinado'; } catch { return 'afinado'; } })();
 let lastCtx = null;
 
-export const PACK_URL = 'samples/cinco-letras/manifest.json';
 const bank = { melodia: [], bajo: [], acorde: [] };
 let loading = null, loaded = false;
 const listeners = new Set(), missingListeners = new Set();
@@ -115,7 +114,6 @@ export const packStatus = () => packInfo;
 let gen = 0; // solo la carga más reciente llena el banco (cambiar de sonido mientras otra carga)
 async function loadAll(ctx) {
   const my = ++gen;
-  let packDate = null;
   const next = { melodia: [], bajo: [], acorde: [] };
   if (source === 'referencia') {
     for (const s of buildReferenceBank(ctx)) next[s.kind].push(s);
@@ -123,29 +121,27 @@ async function loadAll(ctx) {
     return;
   }
   const byId = new Map();
-  // 1. Paquete publicado (el propio o el del acordeón afinado)
-  const packUrl = PACKS[source];
+  // 1. Paquete publicado (acordeón afinado)
+  const packUrl = PACK;
   try {
     const res = await fetch(packUrl, { cache: 'no-cache' });
     if (res.ok) {
       const man = await res.json();
       packInfo = { created: man.created, excluded: man.excluded || [] };
-      packDate = man.created ? new Date(man.created) : null;
       const base = packUrl.replace(/[^/]+$/, '');
       await Promise.all(man.samples.map(async (m) => {
         try {
           const r = await fetch(base + m.file);
           if (!r.ok) return;
           const buffer = await ctx.decodeAudioData(await r.arrayBuffer());
-          byId.set(m.id, { ...m, buffer, origin: source === 'mio' ? 'paquete' : 'afinado' });
+          byId.set(m.id, { ...m, buffer, origin: 'afinado' });
         } catch { /* muestra dañada: se ignora */ }
       }));
     }
   } catch { /* sin paquete */ }
-  // 2. Grabaciones locales (solo con "Mi acordeón", y si son más nuevas que el paquete pulido)
+  // 2. Grabaciones locales (solo con "Mis grabaciones"): reemplazan al botón del afinado
   for (const r of source === 'mio' ? await listSamples() : []) {
     if (!r.pcm || !r.pcm.length) continue;
-    if (packDate && byId.has(r.id) && !(new Date(r.date) > packDate)) continue;
     const buffer = ctx.createBuffer(1, r.pcm.length, r.sr);
     buffer.copyToChannel(r.pcm instanceof Float32Array ? r.pcm : new Float32Array(r.pcm), 0);
     byId.set(r.id, { ...r, pcm: undefined, buffer, origin: 'local' });
@@ -154,5 +150,5 @@ async function loadAll(ctx) {
   if (my === gen) Object.assign(bank, next);
 }
 
-/** Muestras propias cargadas (para la página de grabación): solo con "Mi acordeón". */
-export const loadedSamples = () => [...bank.melodia, ...bank.bajo, ...bank.acorde].filter((s) => s.origin === 'paquete' || s.origin === 'local');
+/** Muestras propias cargadas (para la página de grabación): solo con "Mis grabaciones". */
+export const loadedSamples = () => [...bank.melodia, ...bank.bajo, ...bank.acorde].filter((s) => s.origin === 'local');

@@ -1,19 +1,18 @@
 // Grabar mi acordeón: guía botón por botón (31 pitos y 12 bajos, cerrando y abriendo),
 // verifica cada nota, la recorta con su bucle de sostenido y la guarda en este navegador.
-// El paquete exportado (ZIP con WAV + manifest.json) se publica en samples/cinco-letras/
-// para que la app suene con el instrumento real en cualquier dispositivo, y sirve para
-// entrenar el modelo de extracción (ml/).
+// Con "Sonido: Mis grabaciones" la app suena con estas tomas (lo que falte, con el acordeón afinado).
+// El paquete exportado (ZIP con WAV + manifest.json) sirve para llevarlas a otro dispositivo o
+// para entrenar el modelo de extracción (ml/, tools/pulir-muestras.py).
 
-import { buttons, bassButtons, getTuning, bassNumber } from './instrument.js';
+import { buttons, bassButtons, TUNING, bassNumber } from './instrument.js';
 import { createKeyboard } from './keyboard.js';
 import { audioCtx } from './audio.js';
-import { sampler, loadedSamples, PACK_URL, SOURCES } from './sampler.js';
+import { sampler, loadedSamples, SOURCES } from './sampler.js';
 import { processTake, midiName, pcName } from './sampleproc.js';
 import { putSample, listSamples, clearSamples } from './samplestore.js';
 import { wavEncode, zipStore } from './zip.js';
 import { icon } from './icons.js';
 
-const TUNING = getTuning('cinco-letras');
 const ROW_ES = { afuera: 'Hilera de afuera', medio: 'Hilera del medio', adentro: 'Hilera de adentro' };
 const DIR_ES = { push: 'cerrando', pull: 'abriendo' };
 const TAKE_SEC = 3.2;
@@ -78,14 +77,13 @@ export function mountRecorder(main, state) {
       <div class="kb-wrap rec-kb"></div>
     </div>
     <div class="card">
-      <div class="rec-redo" hidden></div>
       <h3>Progreso <span class="rec-count muted"></span></h3>
       <div class="rec-grid"></div>
-      <p class="legend small"><span class="dot ok"></span> guardada o en el paquete publicado <span class="dot oct"></span> otra octava o aviso <span class="dot bad"></span> regrabar o nota distinta</p>
+      <p class="legend small"><span class="dot ok"></span> guardada <span class="dot oct"></span> otra octava o aviso <span class="dot bad"></span> regrabar o nota distinta</p>
     </div>
     <div class="card">
       <h3>Paquete de muestras</h3>
-      <p>Las grabaciones quedan en este navegador. Descarga el paquete para publicarlo en el repositorio (carpeta <code>samples/cinco-letras/</code>) o para entrenar el modelo de extracción.</p>
+      <p>Las grabaciones quedan en este navegador. Descarga el paquete para guardarlas fuera del navegador, pasarlas a otro dispositivo o entrenar el modelo de extracción.</p>
       <div class="row-ctrls">
         <button class="btn rec-export">${icon('file')} Descargar paquete (.zip)</button>
         <button class="btn ghost danger rec-clear">${icon('trash')} Borrar mis grabaciones</button>
@@ -97,14 +95,14 @@ export function mountRecorder(main, state) {
 
   // ---- Estado del sonido ----
   const showSrc = () => {
-    const c = sampler.counts, local = loadedSamples().filter((s) => s.origin === 'local').length;
+    const local = loadedSamples().length;
     if (sampler.source !== 'mio') {
-      q('.src-info').textContent = `La app está sonando con «${SOURCES[sampler.source]}». Para oír tus grabaciones en la botonera y la práctica, elige Sonido: Mi acordeón arriba. Aquí puedes grabar igual.`;
+      q('.src-info').textContent = `La app está sonando con «${SOURCES[sampler.source]}». Para oír tus grabaciones en la botonera y la práctica, elige Sonido: ${SOURCES.mio} arriba. Aquí puedes grabar igual.`;
       return;
     }
-    q('.src-info').textContent = sampler.count
-      ? `Sonido de la app: ${c.melodia} pitos, ${c.bajo} bajos y ${c.acorde} acordes grabados (${local} de este navegador). Un botón sin grabar suena con la grabación más cercana, transpuesta.`
-      : 'La app todavía no tiene sonido: suena solo con lo que grabes aquí.';
+    q('.src-info').textContent = local
+      ? `Sonido de la app: ${local} grabaciones tuyas. Los botones que no grabaste suenan con el acordeón afinado.`
+      : 'Todavía no hay grabaciones tuyas: la app suena con el acordeón afinado hasta que grabes.';
   };
   const offSrc = sampler.onChange(showSrc);
   showSrc();
@@ -120,9 +118,7 @@ export function mountRecorder(main, state) {
     q('.rec-expect').innerHTML = `Según el mapa de la app debe sonar <b>${esc(it.expect)}</b>.`;
     q('.rec-actions').hidden = true;
     const st = status(it.id);
-    q('.rec-msg').textContent = st === 'local' ? describe(it, r)
-      : st === 'pack' ? 'Ya está en el paquete publicado (pulida). Si la regrabas, tu toma nueva la reemplaza en este navegador.'
-      : st === 'redo' ? `Hay que regrabarla: ${pack.excluded.get(it.id)}.` : 'Listo para grabar.';
+    q('.rec-msg').textContent = st === 'local' ? describe(it, r) : 'Listo para grabar.';
     q('.rec-play').disabled = q('.rec-hold').disabled = st !== 'local';
     kb.mark([{ btnId: it.btnId, dir: it.dir, label: '●', active: true }]);
     root.querySelectorAll('.rec-grid button').forEach((b) => b.classList.toggle('cur', b.dataset.id === it.id));
@@ -135,36 +131,20 @@ export function mountRecorder(main, state) {
     return `Guardada aunque sonó ${m.name} y se esperaba ${it.expect}.`;
   }
 
-  // Paquete publicado (samples/cinco-letras): ya pulido; las tomas locales más viejas no cuentan
-  const pack = { ids: new Set(), excluded: new Map(), created: null };
-  const localIsCurrent = (r) => r && !(pack.created && (pack.ids.has(r.id) || pack.excluded.has(r.id)) && !(new Date(r.date) > pack.created));
-  /** 'local' | 'pack' | 'redo' | null */
-  function status(id) {
-    const r = recs.get(id);
-    if (localIsCurrent(r)) return 'local';
-    if (pack.ids.has(id)) return 'pack';
-    if (pack.excluded.has(id)) return 'redo';
-    return r ? 'local' : null;
-  }
+  /** 'local' | null */
+  const status = (id) => (recs.get(id) ? 'local' : null);
 
   function renderGrid() {
     const groups = [...new Set(plan.map((p) => p.group))];
     q('.rec-grid').innerHTML = groups.map((g) => `<div class="rec-row"><b class="small">${g}</b><div>${plan.map((p, i) => p.group !== g ? '' : (() => {
       const st = status(p.id), r = recs.get(p.id);
-      const cls = st === 'pack' ? 'ok' : st === 'redo' ? 'bad' : !st ? '' : r.verdict === 'ok' && !r.warnings?.length ? 'ok' : r.verdict === 'distinta' ? 'bad' : 'oct';
-      const extra = st === 'pack' ? ' · en el paquete publicado' : st === 'redo' ? ` · regrabar: ${pack.excluded.get(p.id)}` : '';
+      const cls = !st ? '' : r.verdict === 'ok' && !r.warnings?.length ? 'ok' : r.verdict === 'distinta' ? 'bad' : 'oct';
       const short = p.kind === 'melodia' ? p.btnId.replace('afuera-', 'af').replace('medio-', 'me').replace('adentro-', 'ad') : `b${p.label.match(/botón (\d+)/)[1]}`;
-      return `<button class="rec-cell ${cls}" data-i="${i}" data-id="${p.id}" title="${esc(p.label)} · ${DIR_ES[p.dir]}${esc(extra)}">${short}</button>`;
+      return `<button class="rec-cell ${cls}" data-i="${i}" data-id="${p.id}" title="${esc(p.label)} · ${DIR_ES[p.dir]}">${short}</button>`;
     })()).join('')}</div></div>`).join('');
     root.querySelectorAll('.rec-cell').forEach((b) => b.onclick = () => select(+b.dataset.i));
-    const n = plan.filter((p) => ['local', 'pack'].includes(status(p.id))).length;
+    const n = plan.filter((p) => status(p.id)).length;
     q('.rec-count').textContent = `${n} de ${plan.length}`;
-    const redo = plan.map((p, i) => [p, i]).filter(([p]) => status(p.id) === 'redo');
-    const box = q('.rec-redo');
-    box.hidden = !redo.length;
-    box.innerHTML = redo.length ? `<p><b>Para regrabar (${redo.length}):</b> ${redo.map(([p, i]) => `<button class="btn ghost xs rec-go-to" data-i="${i}">${esc(p.label.replace(/ \(auxiliar\)/, ''))} · ${DIR_ES[p.dir]}</button>`).join(' ')}</p>
-      <p class="small muted">Se descartaron al pulir el paquete: ${esc([...new Set(redo.map(([p]) => pack.excluded.get(p.id)))].join('; '))}. Mientras tanto suenan con la grabación más cercana.</p>` : '';
-    box.querySelectorAll('.rec-go-to').forEach((b) => b.onclick = () => select(+b.dataset.i));
     renderReport();
     root.querySelectorAll('.rec-grid button').forEach((b) => b.classList.toggle('cur', b.dataset.id === plan[cur].id));
   }
@@ -302,19 +282,11 @@ export function mountRecorder(main, state) {
     sampler.load(audioCtx(), { force: true });
   };
 
-  Promise.all([
-    listSamples(),
-    fetch(PACK_URL, { cache: 'no-cache' }).then((res) => (res.ok ? res.json() : null)).catch(() => null),
-  ]).then(([all, man]) => {
+  listSamples().then((all) => {
     for (const r of all) recs.set(r.id, r);
-    if (man) {
-      pack.created = man.created ? new Date(man.created) : null;
-      (man.samples || []).forEach((m) => pack.ids.add(m.id));
-      (man.excluded || []).forEach((e) => pack.excluded.set(e.id, e.motivo));
-    }
     renderGrid();
-    const firstRedo = plan.findIndex((p) => status(p.id) === 'redo'), firstMissing = plan.findIndex((p) => !status(p.id));
-    select(firstRedo >= 0 ? firstRedo : firstMissing >= 0 ? firstMissing : 0);
+    const firstMissing = plan.findIndex((p) => !status(p.id));
+    select(firstMissing >= 0 ? firstMissing : 0);
   });
   renderGrid(); select(0);
 

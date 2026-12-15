@@ -482,3 +482,4 @@ body.page-practice .rail-fab, body.page-practice .rail-sheet { display: none !im
   .vf-roll canvas { height: 150px; }
   .vf-pinned { position: static; }
 }
+.adapt-info { margin: .3em 0 .6em; } .adapt-info .btn { margin-left: .4em; }

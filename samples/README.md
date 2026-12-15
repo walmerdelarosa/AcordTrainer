@@ -14,7 +14,7 @@ Consejos para grabar con el micrófono del portátil: ponlo sobre una mesa firme
 
 Cada WAV es mono, 16 bits, 32 kHz, con ataque y un tramo de sostenido en bucle (`loopStart`/`loopEnd` en segundos, en `manifest.json`). El manifiesto también guarda la altura medida de cada botón, que sirve para corregir el mapa de octavas de `js/instrument.js`.
 
-Las otras afinaciones usan estas mismas muestras transpuestas.
+Este paquete ya no suena en la página (desde dic. 2026 suena el acordeón afinado); se usa para entrenar el modelo.
 
 ## Acordeón afinado (`cinco-letras-afinado/`)
 

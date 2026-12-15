@@ -1,10 +1,10 @@
 // Panel de canción: partitura + tablatura, reproducción, edición de notas y exportación.
 import * as T from './theory.js';
-import { getTuning, positionsForMidi, ROWS } from './instrument.js';
+import { TUNING, positionsForMidi, ROWS } from './instrument.js';
 import { renderScore } from './notation.js';
 import { SongPlayer } from './player.js';
 import { METERS, ticksPerMeasure, toTick } from './rhythm.js';
-import { requantize, refinger, toMusicXML, toMIDI, toCSV, tabCode } from './song.js';
+import { requantize, refinger, adaptSong, toMusicXML, toMIDI, toCSV, tabCode } from './song.js';
 import { saveSong } from './library.js';
 import { createKeyboard } from './keyboard.js';
 import { playMidi } from './audio.js';
@@ -27,14 +27,13 @@ function download(name, data, type) {
 }
 
 export function mountSongPanel(root, song, { state, video = null, onSaved } = {}) {
-  const tuning = getTuning(song.tuningId);
+  const tuning = TUNING;
   const tpm = ticksPerMeasure(song.meter);
   root.innerHTML = `
   <section class="song-panel">
     <div class="song-head">
       <input class="song-title" value="${esc(song.title)}" aria-label="Título de la canción">
       <div class="song-meta">
-        <span class="pill">${esc(tuning.name)}</span>
         <label>Compás <select name="meter">${Object.entries(METERS).map(([k, v]) => `<option value="${k}" ${k === song.meter ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
         <label class="tempo">Tempo <input type="number" name="bpm" min="30" max="260" step="1" value="${Math.round(song.bpm)}"> <span class="muted">pulsos/min</span></label>
         <span class="seg tiny" title="Corrige el tempo si quedó al doble o a la mitad">
@@ -42,6 +41,7 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
         </span>
       </div>
     </div>
+    <p class="adapt-info small" hidden></p>
     <div class="transport">
       <button class="btn play">${icon('play')} Escuchar</button>
       <label>Velocidad <select name="speed"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="0.9">90 %</option><option value="1" selected>100 %</option></select></label>
@@ -142,8 +142,10 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
       const k = alts.findIndex((p) => p.btn.id === n.btnId && p.dir === n.dir);
       setPos(alts[(k + 1) % alts.length]);
     } else if (a === 'up' || a === 'down') {
-      n.midi += a === 'up' ? 1 : -1;
-      delete n.pred;
+      const d = a === 'up' ? 1 : -1;
+      n.midi += d;
+      if (n.src != null) n.src += d; // la corrección vale también para lo que se oye
+      delete n.pred; delete n.octava;
       const alts = positionsForMidi(tuning, n.midi);
       setPos(alts.find((p) => p.dir === n.dir) || alts[0] || null);
     } else if (a === 'ok') delete n.pred;
@@ -159,6 +161,26 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
     if (selected >= 0 && a !== 'del') select(selected); else q('.editor').hidden = true;
   }
   function dirty() { q('.save-msg').textContent = 'Cambios sin guardar'; }
+
+  // ----- Adaptación al Cinco Letras -----
+  const semis = (k) => `${k > 0 ? '+' : '−'}${Math.abs(k)} semitono${Math.abs(k) === 1 ? '' : 's'}`;
+  function showAdapt() {
+    const box = q('.adapt-info'), a = song.adapt;
+    if (!a || song.demo) { box.hidden = true; return; }
+    const parts = [];
+    if (a.original) parts.push(a.suggested ? `Tal como suena en la grabación. Para tocarla en el Cinco Letras conviene transportarla ${semis(a.suggested)}.` : 'Tal como suena en la grabación.');
+    else if (a.shift) parts.push(`Transportada ${semis(a.shift)} para que se pueda tocar en el Cinco Letras.`);
+    else parts.push('En el tono de la grabación: se puede tocar en el Cinco Letras.');
+    if (a.octaves) parts.push(`${a.octaves} nota${a.octaves === 1 ? '' : 's'} cambiada${a.octaves === 1 ? '' : 's'} de octava.`);
+    if (a.missing) parts.push(`${a.missing} nota${a.missing === 1 ? '' : 's'} sin botón (en rojo).`);
+    if (a.bassMissing) parts.push(`${a.bassMissing} bajo${a.bassMissing === 1 ? '' : 's'} sin botón.`);
+    const btn = a.original ? (a.suggested ? 'Adaptar al Cinco Letras' : '') : (a.shift || a.octaves ? 'Ver como suena en la grabación' : '');
+    box.innerHTML = `${esc(parts.join(' '))}${btn ? ` <button class="btn ghost xs adapt-toggle">${btn}</button>` : ''}`;
+    box.hidden = false;
+    const tg = box.querySelector('.adapt-toggle');
+    if (tg) tg.onclick = () => { player.stop(); adaptSong(song, { original: !a.original }); dirty(); draw(); showAdapt(); };
+  }
+  showAdapt();
 
   // ----- Tempo y compás -----
   const retime = () => {
@@ -216,7 +238,7 @@ export function mountSongPanel(root, song, { state, video = null, onSaved } = {}
     if (id) { song.id = id; song.demo = false; q('.save-msg').textContent = '¡Guardada! Está en Mis canciones.'; onSaved && onSaved(id); }
     else q('.save-msg').textContent = 'No se pudo guardar (almacenamiento lleno o bloqueado).';
   };
-  const base = () => `${slug(song.title)}-${tuning.id}`;
+  const base = () => slug(song.title);
   q('.xml').onclick = () => download(base() + '.musicxml', toMusicXML(song), 'application/vnd.recordare.musicxml+xml');
   q('.mid').onclick = () => download(base() + '.mid', toMIDI(song), 'audio/midi');
   q('.csv').onclick = () => download(base() + '.csv', '﻿' + toCSV(song), 'text/csv;charset=utf-8');
