@@ -14,14 +14,14 @@ const pref = {
 };
 
 /** Espectrograma en semitonos (una fila por nota MIDI), en dB normalizados a 0–1. */
-async function semitoneSpectrogram(samples, sr, onProgress) {
+async function semitoneSpectrogram(samples, sr, onProgress, cents = 0) {
   const N = 4096, hop = Math.round(sr / FPS), w = hann(N);
   const re = new Float64Array(N), im = new Float64Array(N);
   const rows = HI - LO + 1;
   // cada bin del FFT va a la nota más cercana; las notas graves sin bin propio se interpolan
   const binRow = new Int16Array(N / 2).fill(-1);
   for (let k = 1; k < N / 2; k++) {
-    const m = Math.round(69 + 12 * Math.log2((k * sr) / N / 440));
+    const m = Math.round(69 + 12 * Math.log2((k * sr) / N / 440) - cents / 100); // rejilla de la grabación
     if (m >= LO && m <= HI) binRow[k] = m - LO;
   }
   const cols = Math.max(1, Math.floor(samples.length / hop));
@@ -64,10 +64,11 @@ function spectroImage(spec) {
 
 /**
  * Monta el verificador.
- * opts: { video, samples, sampleRate, song, removed, panel } — panel es lo que devuelve
- * mountSongPanel (para seleccionar una nota al tocarla en el espectrograma).
+ * opts: { video, samples, sampleRate, song, removed, panel, cents } — panel es lo que devuelve
+ * mountSongPanel (para seleccionar una nota al tocarla en el espectrograma); cents es la
+ * afinación de la grabación (la extracción suena y se dibuja corrida lo mismo, para que cuadre).
  */
-export async function mountVerifier(host, { video, samples, sampleRate, song, removed = [], panel, state }) {
+export async function mountVerifier(host, { video, samples, sampleRate, song, removed = [], panel, state, cents = 0 }) {
   const tuning = getTuning(song.tuningId);
   host.innerHTML = `
   <section class="verify">
@@ -135,8 +136,8 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
       if (scheduled.has(key) || n.t0 < now - 0.02 || n.t0 >= now + ahead) return;
       scheduled.add(key);
       const at = ctxNow + Math.max(0, (n.t0 - now) / rate), dur = Math.max(0.05, (n.t1 - n.t0) / rate);
-      if (kind === 'm') playMidi(n.midi, dur, { at, gain: 0.55, dest: bus });
-      else playBass(n.kind, n.pc, Math.min(dur, 0.35), { at, gain: 0.45, quality: n.quality, dest: bus });
+      if (kind === 'm') playMidi(n.midi, dur, { at, gain: 0.55, dest: bus, cents });
+      else playBass(n.kind, n.pc, Math.min(dur, 0.35), { at, gain: 0.45, quality: n.quality, dest: bus, cents });
     });
     go(song.notes, 'm');
     if (q('[name=vf-bass]').checked) go(song.bass, 'b');
@@ -145,7 +146,7 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
   // ----- Espectrograma y notas -----
   const canvas = q('canvas'), g = canvas.getContext('2d');
   let img = null;
-  semitoneSpectrogram(samples, sampleRate, (p) => { q('.vf-msg').textContent = `Calculando el espectrograma… ${Math.round(p * 100)} %`; })
+  semitoneSpectrogram(samples, sampleRate, (p) => { q('.vf-msg').textContent = `Calculando el espectrograma… ${Math.round(p * 100)} %`; }, cents)
     .then((spec) => { img = spectroImage(spec); q('.vf-msg').remove(); });
 
   const cssVar = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
