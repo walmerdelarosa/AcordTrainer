@@ -5,7 +5,7 @@
  "created": "2026-12-15T06:26:51Z",
  "recorded": "2026-12-15T06:26:37Z",
  "note": "Muestras de un acordeón diatónico afinado, sacadas de una grabación tocada botón por botón.",
- "processing": "tools/pulir-muestras.py: paso alto, reducción de ruido entre armónicos, sostenido aplanado, bucle con fundido de 80 ms, nivel común.",
+ "processing": "tools/pulir-muestras.py: paso alto, reducción de ruido entre armónicos, sostenido aplanado, bucle con fundido de 80 ms, nivel común, voz quitada (tools/quitar-voz.py).",
  "samples": [
   {
    "id": "afuera-1-push",
