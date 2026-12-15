@@ -4,11 +4,11 @@ import * as T from './theory.js';
 import { buttons } from './instrument.js';
 import { analyzeBuffer } from './pitch/tracker.js';
 import { analyzeBass } from './pitch/bass.js';
-import { neuralConfig, analyzeNeural } from './pitch/neural.js';
+import { neuralConfig, analyzeNeural, tuneNeural } from './pitch/neural.js';
 import { songFromAnalysis } from './song.js';
 import { mountVerifier } from './verify.js';
 import { foldToInstrument, cleanNotes, refineMelody } from './pitch/refine.js';
-import { estimateTuning, shouldCorrect, speedFor, resampleSpeed, MIN_CONF } from './pitch/tuning.js';
+import { estimateTuning, shouldCorrect, speedFor, resampleSpeed, MIN_CONF, MIN_CORRECT } from './pitch/tuning.js';
 import { mountSongPanel } from './songview.js';
 import { icon } from './icons.js';
 
@@ -100,19 +100,40 @@ export function mountVideo(main, state) {
       // (como poner la cinta a la velocidad correcta) y al final los tiempos vuelven al video.
       setP(0.05, 'Midiendo la afinación de la grabación…');
       await new Promise((r) => setTimeout(r, 0));
+      const algo = q('[name=algo]').value, auto = q('[name=afin]').value === 'auto';
       const tun = estimateTuning(samples, ANALYSIS_SR);
-      const corr = q('[name=afin]').value === 'auto' && shouldCorrect(tun);
-      const speed = corr ? speedFor(tun.cents) : 1;
-      const audio = corr ? resampleSpeed(samples, speed) : samples;
-      const afinTxt = tun.conf < MIN_CONF ? ' Afinación: no se pudo medir.'
-        : Math.abs(tun.cents) < 3 ? ` Afinación detectada: ${fmtCents(tun.cents)} (prácticamente La 440).`
-        : ` Afinación detectada: ${fmtCents(tun.cents)}${corr ? ', corregida' : ', sin corregir'}.`;
+      // Corrección de cada mano (cents; 0 = sin corregir). Con los detectores clásicos, la del espectro.
+      let fix = { mel: 0, lh: 0 }, afinTxt;
+      if (algo === 'neural' && auto) {
+        // Con la red se afina con la red y por mano: el espectro se equivoca con trémolos
+        // asimétricos, y la caja de los bajos puede estar afinada distinto de la de la melodía.
+        setP(0.06, 'Afinando con la red…');
+        const r = await tuneNeural(samples, ANALYSIS_SR, tun.conf >= MIN_CONF ? tun.cents : 0, { onProgress: (p) => setP(0.06 + p * 0.02) });
+        const use = (h) => (Math.abs(h.cents) >= MIN_CORRECT && h.score > h.score0 ? h.cents : 0);
+        fix = { mel: use(r.mel), lh: use(r.lh) };
+        const txt = (h, f) => `${fmtCents(h.cents)}${f ? '' : Math.abs(h.cents) < MIN_CORRECT ? ' (La 440)' : ' (sin corregir)'}`;
+        afinTxt = Math.abs(r.mel.cents - r.lh.cents) < MIN_CORRECT
+          ? ` Afinación detectada con la red: ${txt(r.mel, fix.mel)}${fix.mel ? ', corregida' : ''}.`
+          : ` Afinación detectada con la red: melodía ${txt(r.mel, fix.mel)}, bajos ${txt(r.lh, fix.lh)}${fix.mel || fix.lh ? '; se corrige cada mano por separado' : ''}.`;
+      } else {
+        const corr = auto && shouldCorrect(tun);
+        if (corr) fix = { mel: tun.cents, lh: tun.cents };
+        afinTxt = tun.conf < MIN_CONF ? ' Afinación: no se pudo medir.'
+          : Math.abs(tun.cents) < MIN_CORRECT ? ` Afinación detectada: ${fmtCents(tun.cents)} (prácticamente La 440).`
+          : ` Afinación detectada: ${fmtCents(tun.cents)}${corr ? ', corregida' : ', sin corregir'}.`;
+      }
+      const speed = speedFor(fix.mel), speedLh = speedFor(fix.lh);
+      const audio = fix.mel ? resampleSpeed(samples, speed) : samples;
 
-      const algo = q('[name=algo]').value;
       let raw, bass, frames = [];
       if (algo === 'neural') {
         setP(0.08, 'Cargando el modelo y escuchando melodía y bajos… (la primera vez descarga unos 15 MB)');
-        ({ notes: raw, bass } = await analyzeNeural(audio, ANALYSIS_SR, { onProgress: (p) => setP(0.08 + p * 0.87) }));
+        const two = Math.abs(fix.mel - fix.lh) >= MIN_CORRECT; // cada mano con su afinación: dos pasadas
+        ({ notes: raw, bass } = await analyzeNeural(audio, ANALYSIS_SR, { onProgress: (p) => setP(0.08 + p * (two ? 0.44 : 0.87)) }));
+        if (two) {
+          setP(0.52, 'Escuchando los bajos con su propia afinación…');
+          ({ bass } = await analyzeNeural(fix.lh ? resampleSpeed(samples, speedLh) : samples, ANALYSIS_SR, { onProgress: (p) => setP(0.52 + p * 0.43) }));
+        }
       } else {
         setP(0.08, 'Buscando la melodía…');
         const r = await analyzeBuffer(audio, ANALYSIS_SR, {
@@ -138,14 +159,14 @@ export function mountVideo(main, state) {
       }
       melody = toVideo(melody, speed);
       removed = toVideo(removed, speed);
-      bass = toVideo(bass, speed);
+      bass = toVideo(bass, algo === 'neural' ? speedLh : speed);
       const song = songFromAnalysis({ title: q('[name=title]').value.trim() || file.name, tuningId: t.id, melody, bass, meter: q('[name=meter]').value, duration: decoded.duration });
-      song.source = { file: file.name, cents: corr ? tun.cents : 0 };
+      song.source = { file: file.name, cents: fix.mel, centsBass: fix.lh };
       state.song = song;
       setP(1, `Listo: ${song.notes.length} notas y ${song.bass.length} golpes de bajo, a unos ${Math.round(song.bpm)} pulsos por minuto. Revisa a oído: es una propuesta, se puede corregir nota por nota.${resumen}${afinTxt}`);
       verifier?.destroy();
       const panel = mountSongPanel(q('.panel-host'), song, { state, video });
-      verifier = await mountVerifier(q('.verify-host'), { video, samples, sampleRate: ANALYSIS_SR, song, removed, panel, state, cents: song.source.cents });
+      verifier = await mountVerifier(q('.verify-host'), { video, samples, sampleRate: ANALYSIS_SR, song, removed, panel, state, cents: fix.mel, centsBass: fix.lh });
       q('.verify-host').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);
