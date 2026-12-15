@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { estimateTuning, resampleSpeed, speedFor, shouldCorrect, toVideoTime } from '../js/pitch/tuning.js';
 import { wavDecode } from '../js/zip.js';
-import { searchTuning, tuneExcerpt } from '../js/pitch/neural.js';
+import { handFix, tuneExcerpt } from '../js/pitch/neural.js';
 
 let fallos = 0;
 const ok = (c, msg) => { console.log(`${c ? '✓' : '✗'} ${msg}`); if (!c) fallos++; };
@@ -72,14 +72,12 @@ for (const c of [-42, -25, -9, 0, 6, 18, 37]) {
   ok(Math.abs(toVideoTime(1 / 0.97, 0.97) - 1) < 1e-12, 'tiempo corregido → tiempo del video');
 }
 
-// 6. Búsqueda con la red (puntaje simulado: campana centrada en el óptimo)
-for (const [opt, ini] of [[-6, 14], [15, 14], [-48, -47], [30, -5]]) {
-  const r = await searchTuning(async (c) => Math.exp(-(((c - opt) / 15) ** 2)), ini);
-  ok(Math.abs(r.cents - opt) <= 2, `búsqueda desde ${ini}: óptimo ${opt} → ${r.cents}`);
-}
+// 6. La red decide por mano
 {
-  const r = await searchTuning(async (c) => 0.3 - Math.abs(c) * 0.001, 1);
-  ok(Math.abs(r.cents) < 3, `sin desviación real: ${r.cents} cents`);
+  const f = handFix(-47, { mel: 0.01, lh: 0.06 }, { mel: 0.38, lh: 0.47 });
+  ok(f.mel === -47 && f.lh === -47, 'si a la red le va mejor corregido, corrige las dos manos');
+  const g = handFix(14, { mel: 0.23, lh: 0.33 }, { mel: 0.19, lh: 0.58 });
+  ok(g.mel === 0 && g.lh === 14, 'corrige solo la mano a la que le ayuda');
   ok(tuneExcerpt(new Float32Array(SR * 120), SR).length === 3 * 8 * SR, 'tramos de 3 × 8 s');
 }
 
