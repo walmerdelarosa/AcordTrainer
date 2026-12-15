@@ -56,7 +56,10 @@ def main():
         'target_rms': C.TARGET_RMS, 'log_eps': C.LOG_EPS, 'lh_clases': C.LH_CLASSES,
         'contexto': 40,  # cuadros de solape entre trozos (campo receptivo ≈ ±20)
         'umbrales': ck.get('umbrales', UMBRALES),
+        # Sensibilidad en la app: baja (más precisión), normal, alta (más exhaustividad)
+        'umbrales_perfiles': ck.get('perfiles'),
         'entrenamiento': {'paso': ck.get('paso'), 'ancho': ck['ancho'], 'paquete': ck.get('paquete'), 'pistas_voz': ck.get('voces'),
+                          'aumentos': ck.get('aumentos', 1), 'desde': os.path.basename(os.path.dirname(ck['desde'])) if ck.get('desde') else None,
                           'validacion': ck.get('val_umbrales', ck.get('val'))},
         'filterbank': C.filterbank_sparse(),
     }
