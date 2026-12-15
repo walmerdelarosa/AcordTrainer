@@ -102,7 +102,11 @@ def _tocar(bank, ref_midi, midi, dur, rng):
 
 class Generador:
     def __init__(self, paquete, voces=None, percusion=None, seg=6.0, seed=0, distractores=None, dificil=False):
-        self.p = paquete if isinstance(paquete, Paquete) else Paquete(paquete)
+        # Uno o varios acordeones ("a,b" o lista): cada mezcla usa uno al azar
+        rutas = paquete if isinstance(paquete, (list, tuple)) else ([paquete] if isinstance(paquete, Paquete) else str(paquete).split(','))
+        self.paquetes = [r if isinstance(r, Paquete) else Paquete(r.strip()) for r in rutas]
+        self._banco = [self._preparar(pq) for pq in self.paquetes]
+        self._usar(0)
         self.voces = _stems(voces)
         self.perc = _stems(percusion)
         self.distr = _stems(distractores)
@@ -114,14 +118,23 @@ class Generador:
         self.bajo_e = _pluck_bank(r0, 55.0, [1.8, 2.4, 3.0], [0.8, 1.4, 2.2], armonicos=16)  # La1
         self.n = int(seg * SR)
         self.T = n_frames(self.n)
-        mel = self.p.mel
-        self.mel_dir = {d: [i for i in mel if i['dir'] == d] or mel for d in ('push', 'pull')}
+
+    @staticmethod
+    def _preparar(pq):
+        mel = pq.mel
+        mel_dir = {d: [i for i in mel if i['dir'] == d] or mel for d in ('push', 'pull')}
         pairs = {}
-        for b in self.p.bass:
+        for b in pq.bass:
             _, col, row = b['btnId'].split('-')
-            c = self.p.by_id.get(f"bajo-{col}-{int(row) + 1}-{b['dir']}")  # el acorde va debajo de su bajo
+            c = pq.by_id.get(f"bajo-{col}-{int(row) + 1}-{b['dir']}")  # el acorde va debajo de su bajo
             pairs.setdefault(b['dir'], []).append((b, c))
-        self.bass_dir = pairs
+        return pq, mel_dir, pairs
+
+    def _usar(self, i):
+        self.p, self.mel_dir, self.bass_dir = self._banco[i]
+
+    def resumen(self):
+        return ' + '.join(f'[{pq.resumen()}]' for pq in self.paquetes)
 
     # ---------- etiquetas ----------
     def _frames(self, t0, t1):
@@ -129,6 +142,8 @@ class Generador:
 
     def ejemplo(self):
         rng, n, T = self.rng, self.n, self.T
+        if len(self._banco) > 1:
+            self._usar(int(rng.integers(len(self._banco))))
         semis = int(rng.choice(TUNING_OFFSETS))
         # Desafinación residual de toda la grabación (después de la corrección de la app)
         if rng.random() < 0.15:

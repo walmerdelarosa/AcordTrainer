@@ -142,7 +142,7 @@ def main():
     # con precisión mixta, los primeros pasos pueden saltarse; el aviso de PyTorch es inofensivo
     warnings.filterwarnings('ignore', message=re.escape('Detected call of `lr_scheduler.step()`'))
     ap = argparse.ArgumentParser()
-    ap.add_argument('--paquete', required=True, help='carpeta samples/cinco-letras o el ZIP exportado por la app')
+    ap.add_argument('--paquete', required=True, help='carpeta samples/cinco-letras o el ZIP exportado por la app; varios acordeones separados por coma (samples/cinco-letras,samples/cinco-letras-afinado)')
     ap.add_argument('--voces', help='carpeta con pistas de voz (separar_voces.py)')
     ap.add_argument('--percusion', help='carpeta con pistas de percusión (separar_voces.py)')
     ap.add_argument('--distractores', help='carpeta con pistas sin acordeón (guitarra, bajo…) que el modelo debe ignorar')
@@ -176,7 +176,7 @@ def main():
 
     gval = Generador(a.paquete, a.voces, a.percusion, seg=a.seg, seed=999, distractores=a.distractores)
     gdif = Generador(a.paquete, a.voces, a.percusion, seg=a.seg, seed=998, distractores=a.distractores, dificil=True)
-    print(f'Paquete: {gval.p.resumen()} · voces: {len(gval.voces)} pistas · percusión: {len(gval.perc)} pistas'
+    print(f'Paquete: {gval.resumen()} · voces: {len(gval.voces)} pistas · percusión: {len(gval.perc)} pistas'
           f' · distractores: {len(gval.distr)} pistas')
     if not gval.voces:
         print('AVISO: sin pistas de voz el modelo no aprenderá a ignorar el canto (ver separar_voces.py).')
@@ -238,7 +238,7 @@ def main():
             score = (rn + rb) / 2 if reales and not math.isnan(rb) else ((fn + md['fn']) / 2 + fb) / 2
             ck = {'modelo': net.state_dict(), 'ancho': a.ancho, 'paso': paso,
                   'val': {'notas': fn, 'bajos': fb, 'dificil_notas': md['fn'], 'dificil_exhaustividad': md['rn'], 'real_notas': rn, 'real_bajos': rb},
-                  'paquete': gval.p.resumen(), 'voces': len(gval.voces), 'aumentos': VERSION_AUMENTOS,
+                  'paquete': gval.resumen(), 'voces': len(gval.voces), 'aumentos': VERSION_AUMENTOS,
                   'desde': a.continuar}
             torch.save(ck, os.path.join(a.salida, 'ultimo.pt'))
             if score > best:

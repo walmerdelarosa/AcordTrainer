@@ -15,3 +15,7 @@ Consejos para grabar con el micrófono del portátil: ponlo sobre una mesa firme
 Cada WAV es mono, 16 bits, 32 kHz, con ataque y un tramo de sostenido en bucle (`loopStart`/`loopEnd` en segundos, en `manifest.json`). El manifiesto también guarda la altura medida de cada botón, que sirve para corregir el mapa de octavas de `js/instrument.js`.
 
 Las otras afinaciones usan estas mismas muestras transpuestas.
+
+## Acordeón afinado (`cinco-letras-afinado/`)
+
+Segundo paquete, el sonido por defecto de la página: un Cinco Letras afinado (La 440, con trémolo ancho de vallenato), sacado de una grabación tocada botón por botón, con permiso de quien toca, mediante `ml/muestras_de_grabacion.py` y `tools/pulir-muestras.py`. Tiene 75 de los 86 sonidos; los que faltan (las notas más agudas, Do7 y el acorde de La♭) suenan con la muestra más cercana, transpuesta.
