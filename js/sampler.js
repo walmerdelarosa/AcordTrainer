@@ -1,5 +1,5 @@
-// Sonido del acordeón real: muestras grabadas de cada botón. La app no tiene sonido sintetizado;
-// mientras no haya grabaciones, los botones no suenan y se avisa al usuario.
+// Sonido del acordeón: muestras grabadas de cada botón (mientras no haya grabaciones, los botones no
+// suenan y se avisa al usuario) o un acordeón de referencia sintetizado y afinado (refsound.js).
 //
 // Banco de muestras por tipo:
 //  - melodia: clave = altura MIDI del botón en el modelo (Cinco Letras). Al tocar una nota se usa
@@ -12,8 +12,15 @@
 // Fuentes, en este orden (la local reemplaza a la publicada si tienen el mismo id):
 //  1. Paquete publicado en el sitio: samples/<afinación>/manifest.json + WAV.
 //  2. Grabaciones propias guardadas en este navegador (samplestore.js).
+// O, si se elige "Referencia afinada", un acordeón sintetizado en La 440 exacto (refsound.js).
 
 import { listSamples } from './samplestore.js';
+import { buildReferenceBank } from './refsound.js';
+
+/** 'mio' (grabaciones) o 'referencia' (sintetizado, afinado). */
+export const SOURCES = { mio: 'Mi acordeón', referencia: 'Referencia afinada' };
+let source = (() => { try { return JSON.parse(localStorage.getItem('acordeon:sonido')) || 'mio'; } catch { return 'mio'; } })();
+let lastCtx = null;
 
 export const PACK_URL = 'samples/cinco-letras/manifest.json';
 const bank = { melodia: [], bajo: [], acorde: [] };
@@ -30,8 +37,18 @@ export const sampler = {
   onMissing(fn) { missingListeners.add(fn); return () => missingListeners.delete(fn); },
   reportMissing(kind) { if (loaded) missingListeners.forEach((fn) => fn(kind)); },
 
+  get source() { return source; },
+  /** Cambia entre el acordeón grabado y el de referencia, y recarga el banco. */
+  setSource(s, ctx = lastCtx) {
+    if (!SOURCES[s] || s === source) return Promise.resolve();
+    source = s;
+    try { localStorage.setItem('acordeon:sonido', JSON.stringify(s)); } catch { /* */ }
+    return ctx ? this.load(ctx, { force: true }) : Promise.resolve();
+  },
+
   /** Carga (o recarga) el banco. Se llama al crear el AudioContext y tras grabar. */
   load(ctx, { force = false } = {}) {
+    lastCtx = ctx;
     if (loading && !force) return loading;
     loading = loadAll(ctx).catch((e) => console.warn('Muestras:', e)).then(() => { loaded = true; listeners.forEach((fn) => fn()); });
     return loading;
@@ -87,9 +104,16 @@ let packInfo = { created: null, excluded: [] };
 /** Datos del paquete publicado: fecha y botones marcados para regrabar. */
 export const packStatus = () => packInfo;
 
+let gen = 0; // solo la carga más reciente llena el banco (cambiar de sonido mientras otra carga)
 async function loadAll(ctx) {
+  const my = ++gen;
   let packDate = null;
   const next = { melodia: [], bajo: [], acorde: [] };
+  if (source === 'referencia') {
+    for (const s of buildReferenceBank(ctx)) next[s.kind].push(s);
+    if (my === gen) Object.assign(bank, next);
+    return;
+  }
   const byId = new Map();
   // 1. Paquete publicado
   try {
@@ -118,8 +142,8 @@ async function loadAll(ctx) {
     byId.set(r.id, { ...r, pcm: undefined, buffer, origin: 'local' });
   }
   for (const s of byId.values()) if (next[s.kind]) next[s.kind].push(s);
-  Object.assign(bank, next);
+  if (my === gen) Object.assign(bank, next);
 }
 
-/** Muestras cargadas (para la página de grabación). */
-export const loadedSamples = () => [...bank.melodia, ...bank.bajo, ...bank.acorde];
+/** Muestras grabadas cargadas (para la página de grabación; sin las de referencia). */
+export const loadedSamples = () => [...bank.melodia, ...bank.bajo, ...bank.acorde].filter((s) => s.origin !== 'referencia');
