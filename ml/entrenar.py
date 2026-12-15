@@ -22,7 +22,8 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, IterableDataset, get_worker_info
 
-from comun import cargar_audio, features, leer_csv_app
+from afinacion import a_la_440
+from comun import SR, cargar_audio, features, leer_csv_app
 from decodificar import UMBRALES, f1_bajos, f1_notas, mano_izquierda, notas
 from modelo import AcordNet
 from sintetizar import Generador
@@ -92,7 +93,13 @@ def cargar_reales(carpeta):
         base = c[:-4]
         audio = next((base + e for e in ('.wav', '.mp3', '.m4a', '.mp4', '.webm', '.mov', '.ogg', '.flac') if os.path.exists(base + e)), None)
         if audio:
-            pares.append((features(cargar_audio(audio)), leer_csv_app(c), os.path.basename(base)))
+            # Igual que la app: se corrige la afinación de la grabación y la referencia se lleva
+            # al reloj del audio corregido (t / velocidad).
+            x, _, v = a_la_440(cargar_audio(audio), SR)
+            ref = leer_csv_app(c)
+            ref['notas'] = [(a / v, b / v, m) for a, b, m in ref['notas']]
+            ref['bajos'] = [dict(e, start=e['start'] / v) for e in ref['bajos']]
+            pares.append((features(x), ref, os.path.basename(base)))
     return pares
 
 

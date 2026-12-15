@@ -54,11 +54,11 @@ export const sampler = {
   },
 
   /** Voz con muestra: { release(t) }. */
-  voice(c, dest, hit, { t0 = c.currentTime, gain = 0.5 } = {}) {
+  voice(c, dest, hit, { t0 = c.currentTime, gain = 0.5, cents = 0 } = {}) {
     const { s, rate } = hit;
     const src = c.createBufferSource();
     src.buffer = s.buffer;
-    src.playbackRate.value = rate;
+    src.playbackRate.value = rate * 2 ** (cents / 1200);
     if (s.loopEnd > s.loopStart + 0.02) { src.loop = true; src.loopStart = s.loopStart; src.loopEnd = s.loopEnd; }
     const env = c.createGain();
     // Las muestras están normalizadas (RMS del sostenido ≈ 0,1)
