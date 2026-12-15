@@ -66,7 +66,9 @@ def _rms(x):
 # Desafinación que queda después de la corrección global de la app (cents)
 DESAF_SIGMA, DESAF_MAX, DESAF_ANCHA = 10, 30, 40
 JITTER_NOTA = 4          # cada lengüeta, un poco distinta (cents)
-VERSION_AUMENTOS = 2
+MANOS_SIGMA = 5          # diferencia de afinación entre la caja de la melodía y la de los bajos (cents)
+TREMOLO_P = 0.4          # mezclas con una lengüeta de trémolo extra (asimétrico)
+VERSION_AUMENTOS = 3
 
 
 def _pluck_bank(rng, ref_hz, brillos, decaimientos, seg=2.5, armonicos=24):
@@ -134,6 +136,14 @@ class Generador:
         else:
             desaf = float(np.clip(rng.normal(0, DESAF_SIGMA), -DESAF_MAX, DESAF_MAX))
         alt = lambda: semis + (desaf + rng.normal(0, JITTER_NOTA)) / 100  # transposición real de cada nota
+        # La caja de los bajos puede estar afinada distinto (la app corrige cada mano, queda poco)
+        manos = rng.normal(0, MANOS_SIGMA)
+        alt_lh = lambda: alt() + manos / 100
+        # Trémolo asimétrico: otros acordeones tienen una lengüeta extra más aguda (o más grave)
+        # que la del usuario. La etiqueta sigue siendo la nota afinada.
+        trem = None
+        if rng.random() < TREMOLO_P:
+            trem = (rng.uniform(8, 25) * (1 if rng.random() < 0.7 else -1), 10 ** (rng.uniform(-9, -3) / 20))
         bpm = float(rng.uniform(75, 180))
         meter = '6/8' if rng.random() < 0.3 else '2/4'
         beat = 60 / bpm
@@ -183,7 +193,12 @@ class Generador:
                 for v in voices:
                     if t + play <= 0:
                         continue
-                    y = render(v, alt(), play, rng) * g
+                    sv = alt()
+                    y = render(v, sv, play, rng) * g
+                    if trem:
+                        y2 = render(v, sv + trem[0] / 100, play, rng) * g * trem[1]
+                        k = min(len(y), len(y2))
+                        y = y[:k] + y2[:k]
                     a = int(t * SR)
                     s0 = max(0, -a)
                     seg = y[s0:max(s0, min(len(y), len(acc) - a))]
@@ -214,7 +229,7 @@ class Generador:
                 it = b if is_bass else c
                 if rng.random() < 0.9:
                     dur = step * rng.uniform(0.3, 0.8)
-                    y = render(it, alt(), dur, rng) * 10 ** (rng.uniform(-6, 0) / 20)
+                    y = render(it, alt_lh(), dur, rng) * 10 ** (rng.uniform(-6, 0) / 20)
                     a = int(t * SR)
                     s0 = max(0, -a)
                     seg = y[s0:max(s0, min(len(y), len(lh) - a))]

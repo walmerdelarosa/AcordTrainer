@@ -101,9 +101,10 @@ python ml/afinacion.py "C:\ruta\cancion.mp4" --modelo ml\runs\<fecha>\mejor.pt
 | `--distractores` | — | Carpeta con pistas **sin acordeón** (guitarra, bajo eléctrico, piano…) que el modelo debe ignorar. No uses el stem "bass" de Demucs: en vallenato suele traer los bajos del acordeón. |
 | `--paciencia` | 0 | Para antes si la validación no mejora en tantas validaciones seguidas (0 = nunca). |
 
-### Qué trae cada mezcla (versión 2 de los aumentos)
+### Qué trae cada mezcla (versión 3 de los aumentos)
 
-- **Desafinación leve:** toda la mezcla corrida unos cents (normalmente menos de ±30, a veces hasta ±40) y cada nota ±4 cents. Es lo que queda después de que la app corrige la afinación global; más allá de ±50 una nota se confunde con la del lado, así que no se usa.
+- **Desafinación leve:** toda la mezcla corrida unos cents (normalmente menos de ±30, a veces hasta ±40) y cada nota ±4 cents. Es lo que queda después de que la app corrige la afinación; más allá de ±50 una nota se confunde con la del lado, así que no se usa.
+- **Otros acordeones:** en 4 de cada 10 mezclas, una lengüeta de trémolo extra 8–25 cents por encima (o, a veces, por debajo) de cada nota de la melodía, y en todas una pequeña diferencia de afinación entre la caja de los bajos y la de la melodía. Las grabaciones reales lo mostraron (ver "Afinación de la grabación").
 - **Voz:** en el 85 % de las mezclas, y en 4 de cada 10 de esas, fuerte (4–12 dB por encima del acordeón).
 - **Instrumentos que estorban:** guitarra rasgueada y bajo eléctrico sintéticos que siguen la armonía del bajo del acordeón (cada uno en el 35 % de las mezclas).
 - **Grabación:** sala, ecos de parlante, ecualización de celular, ruido, compresión tipo MP3 de baja calidad y saturación.
