@@ -7,7 +7,9 @@ sonido está en dos botones (p. ej. Si♭3 en afuera-2 y medio-2 cerrando), usa 
 El resultado es una carpeta con manifest.json + WAV que se pule igual que las grabaciones propias:
 
   python ml/muestras_de_grabacion.py grabacion.flac --modelo ml/runs/<fecha>/mejor.pt --salida ml/datos/paquete-crudo
-  python tools/pulir-muestras.py ml/datos/paquete-crudo samples/<carpeta-nueva>
+  python tools/pulir-muestras.py ml/datos/paquete-crudo samples/<carpeta-nueva> --quitar-voz
+
+Con --quitar-voz se limpia la voz de quien habla entre nota y nota (si no habla, no hace falta).
 
 Solo para grabaciones con permiso de quien toca. No se guarda el nombre del archivo de origen.
 """

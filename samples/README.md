@@ -19,3 +19,10 @@ Las otras afinaciones usan estas mismas muestras transpuestas.
 ## Acordeón afinado (`cinco-letras-afinado/`)
 
 Segundo paquete, el sonido por defecto de la página: un Cinco Letras afinado (La 440, con trémolo ancho de vallenato), sacado de una grabación tocada botón por botón, con permiso de quien toca, mediante `ml/muestras_de_grabacion.py` y `tools/pulir-muestras.py`. Tiene 75 de los 86 sonidos; los que faltan (las notas más agudas, Do7 y el acorde de La♭) suenan con la muestra más cercana, transpuesta.
+
+En la grabación la persona habla entre nota y nota, y algunas tomas quedaron con la voz encima. Se limpiaron con `tools/quitar-voz.py`: el acordeón es estable y la voz no, así que se recorta lo que sube sobre el nivel habitual de cada frecuencia y se atenúa lo que cae entre los armónicos, sin mover el bucle. Para sacar un paquete nuevo de una grabación con habla:
+
+```
+python ml/muestras_de_grabacion.py grabacion.flac --modelo ml/runs/<fecha>/mejor.pt --salida ml/datos/paquete-crudo
+python tools/pulir-muestras.py ml/datos/paquete-crudo samples/<carpeta-nueva> --quitar-voz
+```

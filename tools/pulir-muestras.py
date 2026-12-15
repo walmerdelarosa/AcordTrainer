@@ -8,11 +8,17 @@ Pensado para grabaciones caseras (micrófono de portátil, fuelle irregular):
   4. Bucle nuevo en el tramo más estable, con fundido largo para que no se oiga el empalme.
   5. Nivel común para todas las muestras y altura medida de nuevo (suma de armónicos; acierta
      también en los bajos, donde el micrófono no capta la fundamental).
+  6. Con --quitar-voz: quita lo que se mueve encima de la nota (alguien hablando, ruidos). El
+     acordeón es estable; la voz cambia de altura y de volumen. En cada frecuencia se recorta lo que
+     sube más de 4 dB sobre su nivel habitual, y entre los armónicos se atenúa 35 dB (30 en los
+     bajos). El bucle se procesa como circular, así el empalme no cambia. Para paquetes sacados de
+     una grabación con habla (ml/muestras_de_grabacion.py); también sirve para un paquete ya
+     pulido: tools/quitar-voz.py.
 Las tomas donde la nota casi no se oye bajo el ruido se descartan y se listan para regrabar;
 mientras tanto la app usa la grabación más cercana, transpuesta.
 
 Uso:
-  python tools/pulir-muestras.py muestras-cinco-letras.zip samples/cinco-letras [--informe informe.json]
+  python tools/pulir-muestras.py muestras-cinco-letras.zip samples/cinco-letras [--informe informe.json] [--quitar-voz]
 Si la carpeta de destino ya tiene un paquete, se combina: las muestras nuevas reemplazan a las de
 mismo botón y las demás se conservan (sirve para regrabar solo algunas notas).
 Requisitos: numpy, scipy, soundfile (pip install numpy scipy soundfile).
@@ -27,6 +33,7 @@ import zipfile
 
 import numpy as np
 import soundfile as sf
+from scipy.ndimage import uniform_filter1d
 from scipy.signal import butter, istft, sosfiltfilt, stft
 
 PC = ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si']
@@ -37,6 +44,8 @@ MAX_LOOP = 1.2         # s
 MIN_LOOP = 0.25        # s
 XFADE = 0.08           # s de fundido en el empalme del bucle
 GATE_DB = -10          # atenuación fuera de los armónicos
+VOZ_TECHO_DB = 4.0     # --quitar-voz: cuánto puede subir una frecuencia sobre su nivel habitual
+VOZ_FUERA_DB = {'melodia': -35, 'bajo': -30, 'acorde': -30}  # entre armónicos
 
 
 def mtof(m):
@@ -300,6 +309,68 @@ def polish(x, sr, kind, expected, measured_midi):
     return y.astype(np.float32), ls / sr, le / sr, info
 
 
+# ---------------------------------------------------------------- quitar voz
+def bases_de(kind, midi_o_pc, measured):
+    """Frecuencias base de una muestra: la nota medida (melodía) o fundamental, tercera y quinta
+    a partir del bajo más grave que se oye (bajos y acordes)."""
+    if kind == 'melodia':
+        return [mtof(midi_o_pc)]
+    pc = midi_o_pc
+    lo = measured.get('lowMidi', 24 + pc)
+    pcs = [pc] if kind == 'bajo' else [pc, (pc + (3 if measured.get('quality') == 'menor' else 4)) % 12, (pc + 7) % 12]
+    return [mtof(lo + (p - pc) % 12) for p in pcs]
+
+
+def _mascara_hz(f, bases, cents, hz):
+    m = np.zeros(len(f), bool)
+    for b in bases:
+        c = np.maximum(np.round(f / b), 1) * b
+        m |= np.abs(f - c) < np.maximum(hz, c * (2 ** (cents / 1200) - 1))
+    return m
+
+
+def _quitar_voz(x, sr, bases, kind, desde):
+    n, hop = 4096, 256
+    f, _, Z = stft(x, sr, nperseg=n, noverlap=n - hop)
+    A = np.abs(Z)
+    i0 = min(int(desde / hop), A.shape[1] - 8)
+    # 1. techo: lo habitual de cada frecuencia es la mediana del sostenido; la voz pasa y se va
+    ref = np.median(A[:, i0:], axis=1, keepdims=True)
+    g = np.minimum(1.0, 10 ** (VOZ_TECHO_DB / 20) * ref / (A + 1e-12))
+    movil = ((A * (1 - uniform_filter1d(g, 5, axis=1))) ** 2).sum(0) / ((A ** 2).sum(0) + 1e-12)
+    # 2. entre armónicos: ±50 cents en la melodía (cabe el trémolo), ±15 cents o 6 Hz en los bajos
+    m = _mascara_hz(f, bases, 50, 8) if kind == 'melodia' else _mascara_hz(f, bases, 15, 6)
+    m = np.convolve(m.astype(float), np.ones(3) / 3, mode='same')
+    fu = 10 ** (VOZ_FUERA_DB[kind] / 20)
+    g *= (fu + (1 - fu) * m)[:, None]
+    g = uniform_filter1d(g, 5, axis=1)  # cambios suaves en el tiempo: sin "ruido musical"
+    _, y = istft(Z * g, sr, nperseg=n, noverlap=n - hop)
+    y = np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
+    return y, movil  # movil: fracción de energía que se movía (voz, golpes) en cada cuadro
+
+
+def quitar_voz(y, sr, ls, le, bases, kind, vueltas=3):
+    """Limpia una muestra con bucle [ls, le) en muestras. Devuelve (y, info).
+    El bucle se procesa repetido (circular) y se toma una vuelta del medio, así el empalme queda
+    igual de limpio que antes; el nivel del bucle se lleva otra vez a TARGET_RMS."""
+    y = np.asarray(y, dtype=np.float64)
+    L = le - ls
+    ext = np.concatenate([y[:le]] + [y[ls:le]] * vueltas)
+    z, q = _quitar_voz(ext, sr, bases, kind, ls)
+    out = np.concatenate([z[:ls], z[le:le + L]])
+    X = min(int(0.02 * sr), ls, L // 4)  # ataque → bucle: fundido corto hacia la vuelta del medio
+    if X > 0:
+        w = np.linspace(0, 1, X)
+        out[ls:ls + X] = z[ls:ls + X] * (1 - w) + z[le:le + X] * w
+    hop = 256
+    qb = q[ls // hop:(le + L) // hop]  # el bucle (1.ª y 2.ª vuelta)
+    rms = np.sqrt(np.mean(out[ls:] ** 2))
+    out *= min(TARGET_RMS / (rms + 1e-12), 0.98 / (np.abs(out).max() + 1e-12))
+    info = {'voz_media_db': round(float(10 * np.log10(np.mean(qb) + 1e-9)), 1),
+            'voz_pico_db': round(float(10 * np.log10(np.max(qb) + 1e-9)), 1)}
+    return out.astype(np.float32), info
+
+
 # ---------------------------------------------------------------- paquete
 def opener(path):
     if os.path.isdir(path):
@@ -314,6 +385,8 @@ def main():
     ap.add_argument('salida', help='carpeta de destino (p. ej. samples/cinco-letras)')
     ap.add_argument('--informe', help='guardar el informe en JSON')
     ap.add_argument('--antes', help='carpeta donde copiar los WAV originales (para comparar)')
+    ap.add_argument('--quitar-voz', action='store_true',
+                    help='quitar habla y ruidos que se mueven encima de la nota (grabaciones con voz)')
     a = ap.parse_args()
     read = opener(a.entrada)
     man = json.loads(read('manifest.json'))
@@ -374,6 +447,9 @@ def main():
             y, l0, l1, info = polish(x, sr, kind, exp, qual_or_midi)
             if y is None:
                 bad = info['motivo']
+            elif a.quitar_voz:
+                y, iv = quitar_voz(y, sr, round(l0 * sr), round(l1 * sr), bases_de(kind, qual_or_midi if kind == 'melodia' else exp, meas), kind)
+                info.update(iv)
         if bad:
             row['descartada'] = bad
             excluded.append({'id': s['id'], 'motivo': bad})
@@ -414,7 +490,7 @@ def main():
     new = {'version': 1, 'tuning': man.get('tuning', 'cinco-letras'), 'sampleRate': SR_OUT,
            'created': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'recorded': man.get('created'),
            'note': man.get('note', ''), 'processing': 'tools/pulir-muestras.py: paso alto, reducción de ruido entre armónicos, '
-           'sostenido aplanado, bucle con fundido de 80 ms, nivel común.', 'samples': out, 'excluded': excluded}
+           'sostenido aplanado, bucle con fundido de 80 ms, nivel común' + (', voz quitada' if a.quitar_voz else '') + '.', 'samples': out, 'excluded': excluded}
     with open(os.path.join(a.salida, 'manifest.json'), 'w', encoding='utf-8') as f:
         json.dump(new, f, ensure_ascii=False, indent=1)
     if a.informe:
