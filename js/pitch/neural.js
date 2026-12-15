@@ -49,7 +49,10 @@ function resampleLinear(x, from, to) {
  * Analiza un audio mono. Devuelve { notes: [{ midi, start, end, conf, dyad? }], bass: [{ start, end, kind, pc, quality, conf }], all }.
  * notes es la línea melódica (la voz más aguda); all trae todas las notas (terceras, sextas).
  */
-export async function analyzeNeural(samples, sampleRate, { onProgress, ortUrl } = {}) {
+/**
+ * perfil: 'baja' | 'normal' | 'alta' (umbrales_perfiles del modelo; si no los trae, los de siempre).
+ */
+export async function analyzeNeural(samples, sampleRate, { onProgress, ortUrl, perfil } = {}) {
   const cfg = await neuralConfig();
   if (!cfg) throw new Error('No hay modelo neuronal publicado (models/acordnet.json).');
   const prog = (p) => onProgress && onProgress(Math.max(0, Math.min(1, p)));
@@ -73,23 +76,22 @@ export async function analyzeNeural(samples, sampleRate, { onProgress, ortUrl } 
     prog(0.4 + 0.55 * (end / T));
     await new Promise((r) => setTimeout(r, 0));
   }
-  const u = cfg.umbrales, fs = cfg.hop / cfg.sr;
+  const u = (perfil && cfg.umbrales_perfiles?.[perfil]) || cfg.umbrales, fs = cfg.hop / cfg.sr;
   const all = decodeNotes(frame, onset, T, N, cfg.mel_lo, u, fs);
   const bass = decodeBass(lh, lho, T, u, fs);
   prog(1);
   return { notes: topLine(all), bass, all };
 }
 
-// ----- Afinación con la red -----
-// El espectro solo ve dónde caen los picos. Si el acordeón de la grabación tiene el trémolo
-// cargado hacia arriba (lengüeta afinada + otra más aguda), el centro de los picos queda corrido
-// y corregir con él empeora todo. Aquí se le pregunta a la red: se prueban corrimientos alrededor
-// de la estimación del espectro sobre tres tramos de 8 s y se elige el que la red reconoce mejor
-// (mayor probabilidad media de la nota más probable en cada cuadro). Igual que ml/afinacion.py →
-// afinar_con_red().
-export const NET_TUNE = { tramo: 8, paso: 10, extra: 3 };
+// ----- Afinación: el espectro mide, la red decide -----
+// Los cents los mide el espectro (js/pitch/tuning.js), que es una medida física. La red no sirve
+// para medirlos: entrenada para tolerar desafinación, responde con una meseta ancha y con sesgo.
+// Pero sí sirve para decidir, en cada mano, si corregir le ayuda o le estorba (trémolos
+// asimétricos, caja de los bajos afinada distinto): se compara su confianza sin corregir y
+// corrigiendo, sobre tres tramos de 8 s. Igual que ml/afinacion.py → correcciones_con_red().
+export const NET_TUNE = { tramo: 8 };
 
-/** Puntaje de la red para un audio: media, sobre los cuadros, de la nota más probable. */
+/** Confianza de la red: media, sobre los cuadros, de la nota más probable. */
 export function netScore(frame, T, N) {
   let s = 0;
   for (let t = 0; t < T; t++) { let m = 0; for (let n = 0; n < N; n++) if (frame[t * N + n] > m) m = frame[t * N + n]; s += m; }
@@ -105,62 +107,27 @@ export function tuneExcerpt(x, sr, seg = NET_TUNE.tramo) {
   return out;
 }
 
-/**
- * Busca la afinación con la red alrededor de `cents0`. score(c) → Promise<número>.
- * Devuelve { cents, score, score0 } (score0: puntaje sin corregir).
- */
-export async function searchTuning(score, cents0, { paso = NET_TUNE.paso, extra = NET_TUNE.extra } = {}) {
-  const memo = new Map();
-  const at = async (c) => { const k = Math.round(c * 10) / 10; if (!memo.has(k)) memo.set(k, await score(k)); return memo.get(k); };
-  const c0 = Math.round(cents0 * 10) / 10;
-  let cs = [-2, -1, 0, 1, 2].map((i) => c0 + i * paso);
-  for (const c of cs) await at(c);
-  // Si el mejor queda en un borde, se sigue buscando hacia ese lado
-  for (let e = 0; e < extra; e++) {
-    const sc = cs.map((c) => memo.get(Math.round(c * 10) / 10));
-    const i = sc.indexOf(Math.max(...sc));
-    if (i === 0) cs = [cs[0] - paso, ...cs];
-    else if (i === cs.length - 1) cs = [...cs, cs[cs.length - 1] + paso];
-    else break;
-    await at(i === 0 ? cs[0] : cs[cs.length - 1]);
-  }
-  const sc = cs.map((c) => memo.get(Math.round(c * 10) / 10));
-  const i = sc.indexOf(Math.max(...sc));
-  let cents = cs[i];
-  if (i > 0 && i < cs.length - 1) {
-    const a = sc[i - 1], b = sc[i], c = sc[i + 1], den = a - 2 * b + c;
-    if (den < 0) cents += (paso * 0.5 * (a - c)) / den;
-  }
-  return { cents: Math.round(cents * 10) / 10, score: sc[i], score0: await at(0) };
-}
+/** Decisión por mano: corregir solo si la red queda igual o más segura. */
+export const handFix = (cents, s0, s1) => ({ mel: s1.mel >= s0.mel ? cents : 0, lh: s1.lh >= s0.lh ? cents : 0 });
 
 /**
- * Afinación de la grabación según la red, por separado para cada mano: en acordeones viejos la
- * caja de la melodía y la de los bajos pueden estar afinadas distinto (se han visto 20 cents).
- * samples a sampleRate; cents0: la estimación del espectro.
- * Devuelve { mel: { cents, score, score0 }, lh: { cents, score, score0 } }.
+ * ¿Le conviene a la red corregir `cents`? Devuelve { mel, lh } con la corrección de cada mano
+ * (cents o 0) y los puntajes { s0, s1 } sin corregir y corrigiendo.
  */
-export async function tuneNeural(samples, sampleRate, cents0 = 0, { onProgress, ortUrl } = {}) {
+export async function tuneNeural(samples, sampleRate, cents, { onProgress, ortUrl } = {}) {
   const cfg = await neuralConfig();
   if (!cfg) throw new Error('No hay modelo neuronal publicado (models/acordnet.json).');
   const { ort, s } = await session(ortUrl);
   const seg = tuneExcerpt(resampleLinear(samples, sampleRate, cfg.sr), cfg.sr);
-  const cache = new Map();
-  const run = (c) => {
-    if (!cache.has(c)) {
-      cache.set(c, (async () => {
-        const { data, T } = await logSpec(resampleSpeed(seg, speedFor(c)), cfg);
-        const out = await s.run({ feats: new ort.Tensor('float32', data, [1, T, cfg.n_bins]) });
-        onProgress?.(Math.min(1, cache.size / 12));
-        await new Promise((r) => setTimeout(r, 0));
-        return { mel: netScore(out.frame.data, T, cfg.n_mel), lh: netScore(out.lh.data, T, 36) };
-      })());
-    }
-    return cache.get(c);
+  const score = async (c, i) => {
+    const { data, T } = await logSpec(resampleSpeed(seg, speedFor(c)), cfg);
+    const out = await s.run({ feats: new ort.Tensor('float32', data, [1, T, cfg.n_bins]) });
+    onProgress?.(i / 2);
+    await new Promise((r) => setTimeout(r, 0));
+    return { mel: netScore(out.frame.data, T, cfg.n_mel), lh: netScore(out.lh.data, T, 36) };
   };
-  const mel = await searchTuning(async (c) => (await run(c)).mel, cents0);
-  const lh = await searchTuning(async (c) => (await run(c)).lh, cents0);
-  return { mel, lh };
+  const s0 = await score(0, 1), s1 = await score(cents, 2);
+  return { ...handFix(cents, s0, s1), s0, s1 };
 }
 
 const isPeak = (v, k, r, len, stride = 1, off = 0) => {

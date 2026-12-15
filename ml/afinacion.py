@@ -123,10 +123,11 @@ def a_la_440(x, sr):
     return (remuestrear(x, s) if s != 1 else x), t, s
 
 
-# ----- Afinación con la red (igual que js/pitch/neural.js → tuneNeural) -----
-# El espectro se equivoca cuando el acordeón de la grabación tiene el trémolo cargado hacia arriba:
-# se prueban corrimientos alrededor de su estimación y se elige el que la red reconoce mejor.
-TRAMO, PASO, EXTRA = 8, 10, 3
+# ----- El espectro mide, la red decide (igual que js/pitch/neural.js → tuneNeural) -----
+# La red no sirve para medir los cents (entrenada para tolerar desafinación, responde con una
+# meseta ancha y con sesgo), pero sí para decidir, en cada mano, si corregir le ayuda: se compara
+# su confianza sin corregir y corrigiendo, sobre tres tramos de 8 s.
+TRAMO = 8
 
 
 def tramos(x, sr, seg=TRAMO):
@@ -136,63 +137,19 @@ def tramos(x, sr, seg=TRAMO):
     return np.concatenate([x[int(len(x) * q):int(len(x) * q) + L] for q in (0.25, 0.5, 0.75)])
 
 
-def buscar(score, cents0, paso=PASO, extra=EXTRA):
-    memo = {}
-
-    def at(c):
-        k = round(c * 10) / 10
-        if k not in memo:
-            memo[k] = score(k)
-        return memo[k]
-    c0 = round(cents0 * 10) / 10
-    cs = [c0 + i * paso for i in (-2, -1, 0, 1, 2)]
-    for c in cs:
-        at(c)
-    for _ in range(extra):
-        sc = [at(c) for c in cs]
-        i = int(np.argmax(sc))
-        if i == 0:
-            cs = [cs[0] - paso] + cs
-        elif i == len(cs) - 1:
-            cs = cs + [cs[-1] + paso]
-        else:
-            break
-        at(cs[0] if i == 0 else cs[-1])
-    sc = [at(c) for c in cs]
-    i = int(np.argmax(sc))
-    cents = cs[i]
-    if 0 < i < len(cs) - 1:
-        a, b, c = sc[i - 1], sc[i], sc[i + 1]
-        den = a - 2 * b + c
-        if den < 0:
-            cents += paso * 0.5 * (a - c) / den
-    return {'cents': round(cents, 1), 'score': sc[i], 'score0': at(0)}
-
-
-def afinar_con_red(x, sr, salidas_de, cents0=0.0):
-    """salidas_de(audio) → {'frame': [T, N_MEL], 'lh': [T, 36]} (probabilidades de la red).
-    → {'melodia': {'cents', 'score', 'score0'}, 'bajos': {...}}: cada mano por separado, porque la
-    caja de los bajos puede estar afinada distinto de la de la melodía."""
-    seg = tramos(np.asarray(x, dtype=np.float32), sr)
-    cache = {}
-
-    def run(c):
-        if c not in cache:
-            o = salidas_de(remuestrear(seg, velocidad(c)))
-            cache[c] = (float(o['frame'].max(axis=1).mean()), float(o['lh'].max(axis=1).mean()))
-        return cache[c]
-    return {'melodia': buscar(lambda c: run(c)[0], cents0), 'bajos': buscar(lambda c: run(c)[1], cents0)}
-
-
-def _usar(h):
-    return h['cents'] if abs(h['cents']) >= MIN_CORRECT and h['score'] > h['score0'] else 0.0
+def puntajes(x, sr, salidas_de, cents):
+    """salidas_de(audio) → {'frame': [T, N_MEL], 'lh': [T, 36]}. → (melodía, bajos)."""
+    o = salidas_de(remuestrear(tramos(np.asarray(x, dtype=np.float32), sr), velocidad(cents)))
+    return float(o['frame'].max(axis=1).mean()), float(o['lh'].max(axis=1).mean())
 
 
 def correcciones_con_red(x, sr, salidas_de):
     """Lo que hace la app con el detector neuronal: → (cents melodía, cents bajos, estimación)."""
     t = estimar(x, sr)
-    r = afinar_con_red(x, sr, salidas_de, t['cents'] if t['conf'] >= MIN_CONF else 0.0)
-    return _usar(r['melodia']), _usar(r['bajos']), dict(t, red=r)
+    if not corregir_si_hace_falta(t):
+        return 0.0, 0.0, t
+    s0, s1 = puntajes(x, sr, salidas_de, 0.0), puntajes(x, sr, salidas_de, t['cents'])
+    return (t['cents'] if s1[0] >= s0[0] else 0.0), (t['cents'] if s1[1] >= s0[1] else 0.0), dict(t, red=(s0, s1))
 
 
 if __name__ == '__main__':
@@ -222,7 +179,6 @@ if __name__ == '__main__':
         nota = '' if corregir_si_hace_falta(t) else ' (no se corrige)'
         linea = f'{ruta}: espectro {t["cents"]:+.1f} cents · confianza {t["conf"]:.2f}{nota}'
         if salidas_de:
-            r = afinar_con_red(x, SR, salidas_de, t['cents'] if t['conf'] >= MIN_CONF else 0.0)
-            for mano, h in r.items():
-                linea += f' · red, {mano}: {h["cents"]:+.1f} (puntaje {h["score0"]:.2f} → {h["score"]:.2f})'
+            cm, cl, _ = correcciones_con_red(x, SR, salidas_de)
+            linea += f' · con la red se corrige: melodía {cm:+.1f}, bajos {cl:+.1f}'
         print(linea)

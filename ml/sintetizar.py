@@ -68,7 +68,7 @@ DESAF_SIGMA, DESAF_MAX, DESAF_ANCHA = 10, 30, 40
 JITTER_NOTA = 4          # cada lengüeta, un poco distinta (cents)
 MANOS_SIGMA = 5          # diferencia de afinación entre la caja de la melodía y la de los bajos (cents)
 TREMOLO_P = 0.4          # mezclas con una lengüeta de trémolo extra (asimétrico)
-VERSION_AUMENTOS = 3
+VERSION_AUMENTOS = 4
 
 
 def _pluck_bank(rng, ref_hz, brillos, decaimientos, seg=2.5, armonicos=24):
@@ -143,7 +143,8 @@ class Generador:
         # que la del usuario. La etiqueta sigue siendo la nota afinada.
         trem = None
         if rng.random() < TREMOLO_P:
-            trem = (rng.uniform(8, 25) * (1 if rng.random() < 0.7 else -1), 10 ** (rng.uniform(-9, -3) / 20))
+            # 50/50 arriba o abajo: con 70 % arriba la red aprendió a preferir el audio subido ~20 cents
+            trem = (rng.uniform(8, 25) * (1 if rng.random() < 0.5 else -1), 10 ** (rng.uniform(-9, -3) / 20))
         bpm = float(rng.uniform(75, 180))
         meter = '6/8' if rng.random() < 0.3 else '2/4'
         beat = 60 / bpm

@@ -36,11 +36,14 @@ def main():
     ap.add_argument('--reales')
     ap.add_argument('--audio')
     ap.add_argument('--csv')
+    ap.add_argument('--sensibilidad', choices=['baja', 'normal', 'alta'], help='perfil de umbrales (como el selector de la app)')
     a = ap.parse_args()
     ck = torch.load(a.checkpoint, map_location='cpu')
     net = AcordNet(ck['ancho'])
     net.load_state_dict(ck['modelo'])
     u = ck.get('umbrales', UMBRALES)
+    if a.sensibilidad and ck.get('perfiles'):
+        u = ck['perfiles'][a.sensibilidad]
 
     if a.reales:
         filas = []
