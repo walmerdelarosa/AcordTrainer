@@ -268,10 +268,10 @@ function viewAbout(main) {
     <p class="credit">Creado por <b>Walmer De la Rosa Guerrero</b>.</p>
     <p>Una escuela de acordeón diatónico colombiano que cabe en el navegador, para el acordeón Cinco Letras (Si♭–Mi♭–La♭). Las canciones grabadas con acordeones de otra afinación se transportan para que se puedan tocar en el Cinco Letras.</p>
     <h3>Cómo funciona el análisis de videos</h3>
-    <ul><li>La melodía se detecta con un método espectral que tolera caja, guacharaca y bajos.</li>
-      <li>La mano izquierda (bajo y acorde) se detecta aparte. Como el fuelle es uno solo, los bajos ayudan a decidir si la melodía va cerrando o abriendo.</li>
+    <ul><li>Una red neuronal escucha la melodía y la mano izquierda (bajo y acorde). La entrenamos con mezclas hechas de grabaciones del acordeón real y voces reales, para que encuentre el acordeón debajo del canto.</li>
+      <li>Antes se mide la afinación de la grabación y se corrige: muchas grabaciones viejas no están en La 440.</li>
+      <li>Como el fuelle es uno solo, los bajos ayudan a decidir si la melodía va cerrando o abriendo. Si la grabación es de otro acordeón, la canción se transporta para tocarla en el Cinco Letras.</li>
       <li>El tempo sale de los golpes de los bajos y la melodía, y las notas se ajustan a la rejilla del compás.</li>
-      <li>Si está publicado el modelo neuronal, se usa en su lugar: lo entrenamos con mezclas hechas de grabaciones del acordeón real y voces reales, para que encuentre el acordeón debajo del canto.</li>
       <li>El resultado se descarga en MusicXML (MuseScore, Finale, Sibelius, Dorico, Guitar Pro), MIDI o CSV.</li></ul>
     <h3>Sonido</h3><p>Por defecto la app suena con un Cinco Letras afinado, grabado botón por botón. También puedes grabar el tuyo en Botonera → Grabar mi acordeón y elegir Sonido: Mis grabaciones, o comparar con un acordeón de referencia sintetizado en La 440.</p>
     <h3>Qué falta validar</h3><ul>

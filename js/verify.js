@@ -64,12 +64,12 @@ function spectroImage(spec) {
 
 /**
  * Monta el verificador.
- * opts: { video, samples, sampleRate, song, removed, panel, cents } — panel es lo que devuelve
+ * opts: { video, samples, sampleRate, song, panel, cents } — panel es lo que devuelve
  * mountSongPanel (para seleccionar una nota al tocarla en el espectrograma); cents y centsBass son
  * la afinación de la melodía y de los bajos en la grabación (la extracción suena y se dibuja corrida
  * lo mismo, para que cuadre).
  */
-export async function mountVerifier(host, { video, samples, sampleRate, song, removed = [], panel, state, cents = 0, centsBass = cents }) {
+export async function mountVerifier(host, { video, samples, sampleRate, song, panel, state, cents = 0, centsBass = cents }) {
   const tuning = TUNING;
   host.innerHTML = `
   <section class="verify">
@@ -84,11 +84,10 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
         <label title="Volumen de la melodía extraída">Extracción <input type="range" name="vf-gain" min="0" max="1" step="0.05" value="${pref.get('gain', 0.6)}"></label>
         <label class="check"><input type="checkbox" name="vf-bass" ${pref.get('bass', false) ? 'checked' : ''}> con bajos</label>
         <label>Ventana <select name="vf-win"><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option></select></label>
-        <label class="check" title="Muestra en gris las notas que la limpieza quitó"><input type="checkbox" name="vf-removed" ${pref.get('removed', false) ? 'checked' : ''}> descartadas</label>
         <label class="check" title="Deja el video y el espectrograma fijos arriba mientras bajas por la partitura"><input type="checkbox" name="vf-pin" ${pref.get('pin', true) ? 'checked' : ''}> fijar arriba</label>
       </div>
       <div class="vf-roll"><canvas></canvas><div class="vf-msg muted small">Calculando el espectrograma…</div></div>
-      <div class="vf-legend muted small">Fondo: lo que suena en el video (más claro = más fuerte). Encima: <span class="push-t">cerrando</span> · <span class="pull-t">abriendo</span> · <span class="pred-t">predicha</span>${removed.length ? ' · <span class="rm-t">descartada</span>' : ''}. Toca una nota para editarla o el fondo para saltar a ese momento; la rueda del ratón mueve el tiempo.</div>
+      <div class="vf-legend muted small">Fondo: lo que suena en el video (más claro = más fuerte). Encima: <span class="push-t">cerrando</span> · <span class="pull-t">abriendo</span> · <span class="pred-t">predicha</span>. Toca una nota para editarla o el fondo para saltar a ese momento; la rueda del ratón mueve el tiempo.</div>
     </div>
   </section>`;
   const q = (s) => host.querySelector(s);
@@ -101,7 +100,6 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
   q('[name=vf-win]').value = String(pref.get('win', 10));
   const save = (k, v) => pref.set(k, v);
   q('[name=vf-pin]').onchange = (e) => { save('pin', e.target.checked); host.classList.toggle('vf-pinned', e.target.checked); };
-  q('[name=vf-removed]').onchange = (e) => save('removed', e.target.checked);
   q('[name=vf-bass]').onchange = (e) => save('bass', e.target.checked);
   q('[name=vf-win]').onchange = (e) => save('win', +e.target.value);
 
@@ -187,7 +185,6 @@ export async function mountVerifier(host, { video, samples, sampleRate, song, re
       if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1.5; g.strokeRect(x, y, Math.max(2, x2 - x), rowH); }
       g.setLineDash([]);
     };
-    if (q('[name=vf-removed]').checked) removed.forEach((n) => rect(n, null, COL.rm, [2, 2]));
     const sel = panel?.selected?.() ?? -1;
     song.notes.forEach((n, i) => {
       if (n.pred) rect(n, 'rgba(169,139,240,.35)', COL.pred, [4, 3]);

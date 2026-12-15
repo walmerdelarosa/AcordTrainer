@@ -1,13 +1,11 @@
 // Seguimiento de notas: convierte detecciones por cuadro en notas estables (segmentos).
-// Sin DOM. Funciona en tiempo real (push por cuadro) y fuera de línea (analyzeBuffer).
+// Sin DOM. Se usa en tiempo real (push por cuadro) para practicar con el micrófono.
 
-import { YinDetector, freqToMidiFloat } from './yin.js';
-import { SalienceDetector } from './salience.js';
+import { YinDetector } from './yin.js';
 
-/** Fábrica de detectores: 'yin' (rápido, ideal para práctica con micrófono, una sola voz)
- *  o 'salience' (espectral, mejor con acompañamiento: videos de conjunto). */
-export function createDetector(algorithm, opts) {
-  return algorithm === 'salience' ? new SalienceDetector(opts) : new YinDetector(opts);
+/** Detector para el micrófono: YIN (rápido, estable con micrófonos distintos, una sola voz). */
+export function createDetector(opts) {
+  return new YinDetector(opts);
 }
 
 export const TRACK_DEFAULTS = {
@@ -64,36 +62,4 @@ export class NoteTracker {
   }
 
   flush() { return this.current ? this._close() : null; }
-}
-
-/**
- * Análisis fuera de línea de un buffer mono.
- * onProgress(0..1) opcional. Devuelve { notes, frames }.
- */
-export async function analyzeBuffer(samples, sampleRate, {
-  frameSize = 2048, hop = 512, algorithm = 'yin', detector = {}, tracker = {}, onProgress,
-} = {}) {
-  const det = createDetector(algorithm, { sampleRate, ...detector });
-  const tr = new NoteTracker(tracker);
-  const notes = [];
-  const frames = [];
-  const frame = new Float32Array(frameSize);
-  const total = Math.max(0, samples.length - frameSize);
-  for (let pos = 0, k = 0; pos <= total; pos += hop, k++) {
-    frame.set(samples.subarray(pos, pos + frameSize));
-    const r = det.detect(frame);
-    const mf = r.freq > 0 ? freqToMidiFloat(r.freq) : 0;
-    const t = (pos + frameSize / 2) / sampleRate;
-    frames.push({ t, midi: mf, clarity: r.clarity, rms: r.rms });
-    const { ended } = tr.push(mf, t);
-    if (ended) notes.push(ended);
-    if (onProgress && k % 200 === 0) {
-      onProgress(pos / total);
-      await new Promise((res) => setTimeout(res, 0)); // ceder al navegador
-    }
-  }
-  const last = tr.flush();
-  if (last) notes.push(last);
-  onProgress && onProgress(1);
-  return { notes, frames };
 }
