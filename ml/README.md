@@ -88,6 +88,25 @@ El acordeón vallenato de tres voces tiene trémolo (una lengüeta afinada y otr
 python ml/afinacion.py "C:\ruta\cancion.mp4" --modelo ml\runs\<fecha>\mejor.pt
 ```
 
+## Muestras de otro acordeón (grabación tocada botón por botón)
+
+Si tienes una grabación larga donde alguien toca los botones uno por uno (con su permiso), `ml/muestras_de_grabacion.py` busca con la red la mejor toma de cada uno de los 86 sonidos: la más larga, sin otra nota encima y que pase los mismos controles de `tools/pulir-muestras.py`. Luego se pule igual que las grabaciones propias:
+
+```powershell
+python ml/muestras_de_grabacion.py "C:\ruta\grabacion.flac" --modelo ml\runs\<fecha>\mejor.pt --salida ml\datos\paquete-crudo --desde 2:55 --hasta 15:53 --sensibilidad alta --min 0.35
+python tools/pulir-muestras.py ml\datos\paquete-crudo samples\cinco-letras-afinado
+```
+
+`--desde`/`--hasta` dejan por fuera las partes que no son botón por botón (una canción de entrada, por ejemplo). Las notas que no tengan toma limpia quedan sin muestra y la app usa la más cercana, transpuesta. La separación bajo/acorde la decide la red: revísala a oído en la Botonera.
+
+**Para entrenar con varios acordeones**, pásalos separados por coma; cada mezcla usa uno al azar:
+
+```powershell
+python ml/entrenar.py --paquete samples/cinco-letras,samples/cinco-letras-afinado --voces ml/datos/voces --percusion ml/datos/percusion --continuar ml\runs\<fecha>\mejor.pt --lr 1e-3 --pasos 20000
+```
+
+Con un solo acordeón la red aprende su timbre: la red del 14 dic. da F1 de bajos 0,95 con mezclas del acordeón propio y 0,59 con las del acordeón afinado (la melodía generaliza mejor: 0,88 → 0,81).
+
 ## Opciones útiles de `entrenar.py`
 
 | Opción | Por defecto | Para qué |
