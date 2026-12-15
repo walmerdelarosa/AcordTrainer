@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { estimateTuning, resampleSpeed, speedFor, shouldCorrect, toVideoTime } from '../js/pitch/tuning.js';
 import { wavDecode } from '../js/zip.js';
+import { searchTuning, tuneExcerpt } from '../js/pitch/neural.js';
 
 let fallos = 0;
 const ok = (c, msg) => { console.log(`${c ? '✓' : '✗'} ${msg}`); if (!c) fallos++; };
@@ -69,6 +70,17 @@ for (const c of [-42, -25, -9, 0, 6, 18, 37]) {
   let err = 0; for (let i = 2000; i < 20000; i++) err = Math.max(err, Math.abs(y[i] - Math.sin(2 * Math.PI * 440 * 0.97 * i / SR)));
   ok(err < 0.01, `error de interpolación ${err.toExponential(1)}`);
   ok(Math.abs(toVideoTime(1 / 0.97, 0.97) - 1) < 1e-12, 'tiempo corregido → tiempo del video');
+}
+
+// 6. Búsqueda con la red (puntaje simulado: campana centrada en el óptimo)
+for (const [opt, ini] of [[-6, 14], [15, 14], [-48, -47], [30, -5]]) {
+  const r = await searchTuning(async (c) => Math.exp(-(((c - opt) / 15) ** 2)), ini);
+  ok(Math.abs(r.cents - opt) <= 2, `búsqueda desde ${ini}: óptimo ${opt} → ${r.cents}`);
+}
+{
+  const r = await searchTuning(async (c) => 0.3 - Math.abs(c) * 0.001, 1);
+  ok(Math.abs(r.cents) < 3, `sin desviación real: ${r.cents} cents`);
+  ok(tuneExcerpt(new Float32Array(SR * 120), SR).length === 3 * 8 * SR, 'tramos de 3 × 8 s');
 }
 
 if (fallos) { console.log(`\n${fallos} prueba(s) fallaron`); process.exit(1); }

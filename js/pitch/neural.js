@@ -5,6 +5,7 @@
 //
 // La decodificación es la misma que ml/decodificar.py: si cambias una, cambia la otra.
 import { logSpec } from './features.js';
+import { resampleSpeed, speedFor } from './tuning.js';
 
 export const ORT_VERSION = '1.31.1';
 export const ORT_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
@@ -77,6 +78,89 @@ export async function analyzeNeural(samples, sampleRate, { onProgress, ortUrl } 
   const bass = decodeBass(lh, lho, T, u, fs);
   prog(1);
   return { notes: topLine(all), bass, all };
+}
+
+// ----- Afinación con la red -----
+// El espectro solo ve dónde caen los picos. Si el acordeón de la grabación tiene el trémolo
+// cargado hacia arriba (lengüeta afinada + otra más aguda), el centro de los picos queda corrido
+// y corregir con él empeora todo. Aquí se le pregunta a la red: se prueban corrimientos alrededor
+// de la estimación del espectro sobre tres tramos de 8 s y se elige el que la red reconoce mejor
+// (mayor probabilidad media de la nota más probable en cada cuadro). Igual que ml/afinacion.py →
+// afinar_con_red().
+export const NET_TUNE = { tramo: 8, paso: 10, extra: 3 };
+
+/** Puntaje de la red para un audio: media, sobre los cuadros, de la nota más probable. */
+export function netScore(frame, T, N) {
+  let s = 0;
+  for (let t = 0; t < T; t++) { let m = 0; for (let n = 0; n < N; n++) if (frame[t * N + n] > m) m = frame[t * N + n]; s += m; }
+  return T ? s / T : 0;
+}
+
+/** Tres tramos (25 %, 50 % y 75 % de la canción) pegados, o todo si es corta. */
+export function tuneExcerpt(x, sr, seg = NET_TUNE.tramo) {
+  const L = Math.round(seg * sr);
+  if (x.length <= 4 * L) return x;
+  const out = new Float32Array(3 * L);
+  [0.25, 0.5, 0.75].forEach((q, i) => out.set(x.subarray(Math.floor(x.length * q), Math.floor(x.length * q) + L), i * L));
+  return out;
+}
+
+/**
+ * Busca la afinación con la red alrededor de `cents0`. score(c) → Promise<número>.
+ * Devuelve { cents, score, score0 } (score0: puntaje sin corregir).
+ */
+export async function searchTuning(score, cents0, { paso = NET_TUNE.paso, extra = NET_TUNE.extra } = {}) {
+  const memo = new Map();
+  const at = async (c) => { const k = Math.round(c * 10) / 10; if (!memo.has(k)) memo.set(k, await score(k)); return memo.get(k); };
+  const c0 = Math.round(cents0 * 10) / 10;
+  let cs = [-2, -1, 0, 1, 2].map((i) => c0 + i * paso);
+  for (const c of cs) await at(c);
+  // Si el mejor queda en un borde, se sigue buscando hacia ese lado
+  for (let e = 0; e < extra; e++) {
+    const sc = cs.map((c) => memo.get(Math.round(c * 10) / 10));
+    const i = sc.indexOf(Math.max(...sc));
+    if (i === 0) cs = [cs[0] - paso, ...cs];
+    else if (i === cs.length - 1) cs = [...cs, cs[cs.length - 1] + paso];
+    else break;
+    await at(i === 0 ? cs[0] : cs[cs.length - 1]);
+  }
+  const sc = cs.map((c) => memo.get(Math.round(c * 10) / 10));
+  const i = sc.indexOf(Math.max(...sc));
+  let cents = cs[i];
+  if (i > 0 && i < cs.length - 1) {
+    const a = sc[i - 1], b = sc[i], c = sc[i + 1], den = a - 2 * b + c;
+    if (den < 0) cents += (paso * 0.5 * (a - c)) / den;
+  }
+  return { cents: Math.round(cents * 10) / 10, score: sc[i], score0: await at(0) };
+}
+
+/**
+ * Afinación de la grabación según la red, por separado para cada mano: en acordeones viejos la
+ * caja de la melodía y la de los bajos pueden estar afinadas distinto (se han visto 20 cents).
+ * samples a sampleRate; cents0: la estimación del espectro.
+ * Devuelve { mel: { cents, score, score0 }, lh: { cents, score, score0 } }.
+ */
+export async function tuneNeural(samples, sampleRate, cents0 = 0, { onProgress, ortUrl } = {}) {
+  const cfg = await neuralConfig();
+  if (!cfg) throw new Error('No hay modelo neuronal publicado (models/acordnet.json).');
+  const { ort, s } = await session(ortUrl);
+  const seg = tuneExcerpt(resampleLinear(samples, sampleRate, cfg.sr), cfg.sr);
+  const cache = new Map();
+  const run = (c) => {
+    if (!cache.has(c)) {
+      cache.set(c, (async () => {
+        const { data, T } = await logSpec(resampleSpeed(seg, speedFor(c)), cfg);
+        const out = await s.run({ feats: new ort.Tensor('float32', data, [1, T, cfg.n_bins]) });
+        onProgress?.(Math.min(1, cache.size / 12));
+        await new Promise((r) => setTimeout(r, 0));
+        return { mel: netScore(out.frame.data, T, cfg.n_mel), lh: netScore(out.lh.data, T, 36) };
+      })());
+    }
+    return cache.get(c);
+  };
+  const mel = await searchTuning(async (c) => (await run(c)).mel, cents0);
+  const lh = await searchTuning(async (c) => (await run(c)).lh, cents0);
+  return { mel, lh };
 }
 
 const isPeak = (v, k, r, len, stride = 1, off = 0) => {
