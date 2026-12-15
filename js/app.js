@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 import { ctrl } from './controller.js';
 import { mountRails } from './rails.js';
 import { mountRecorder } from './recorder.js';
-import { sampler } from './sampler.js';
+import { sampler, SOURCES } from './sampler.js';
 
 // ---------- Estado persistente (best effort) ----------
 const store = {
@@ -47,6 +47,14 @@ function renderTuningSelect() {
     ctrl.setTuning(state.tuning);
     route();
   };
+}
+
+// ---------- Selector de sonido (mi acordeón / referencia afinada) ----------
+function renderSoundSelect() {
+  const sel = $('#sonido');
+  sel.innerHTML = Object.entries(SOURCES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  sel.value = sampler.source;
+  sel.onchange = () => { sampler.setSource(sel.value, audioCtx()).then(() => playMidi(69, 0.6)); };
 }
 
 // ---------- Widgets ----------
@@ -349,6 +357,7 @@ document.addEventListener('pointerdown', () => audioCtx(), { once: true });
 ctrl.init(state.tuning);
 mountRails();
 renderTuningSelect();
+renderSoundSelect();
 route();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => { /* sin modo sin conexión */ });
