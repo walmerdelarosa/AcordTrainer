@@ -117,19 +117,36 @@ def buscar_umbrales(preds, refs, beta=1.0, base=None):
     return u
 
 
-def cargar_reales(carpeta):
+AUDIO_EXT = ('.wav', '.mp3', '.m4a', '.mp4', '.webm', '.mov', '.ogg', '.flac')
+
+
+def pares_reales(carpeta):
+    """→ [(csv, audio, nombre)]. Acepta pares sueltos (<nombre>.csv + <nombre>.mp4) y carpetas por
+    canción con real.csv + audio.* (las que arma importar_correccion.py)."""
     pares = []
     for c in sorted(glob.glob(os.path.join(carpeta, '*.csv'))):
         base = c[:-4]
-        audio = next((base + e for e in ('.wav', '.mp3', '.m4a', '.mp4', '.webm', '.mov', '.ogg', '.flac') if os.path.exists(base + e)), None)
+        audio = next((base + e for e in AUDIO_EXT if os.path.exists(base + e)), None)
         if audio:
-            # Igual que la app: se corrige la afinación de la grabación y la referencia se lleva
-            # al reloj del audio corregido (t / velocidad).
-            x, _, v = a_la_440(cargar_audio(audio), SR)
-            ref = leer_csv_app(c)
-            ref['notas'] = [(a / v, b / v, m) for a, b, m in ref['notas']]
-            ref['bajos'] = [dict(e, start=e['start'] / v) for e in ref['bajos']]
-            pares.append((features(x), ref, os.path.basename(base)))
+            pares.append((c, audio, os.path.basename(base)))
+    for c in sorted(glob.glob(os.path.join(carpeta, '*', 'real.csv'))):
+        d = os.path.dirname(c)
+        audio = next((os.path.join(d, 'audio' + e) for e in AUDIO_EXT if os.path.exists(os.path.join(d, 'audio' + e))), None)
+        if audio:
+            pares.append((c, audio, os.path.basename(d)))
+    return pares
+
+
+def cargar_reales(carpeta):
+    pares = []
+    for c, audio, nombre in pares_reales(carpeta):
+        # Igual que la app: se corrige la afinación de la grabación y la referencia se lleva
+        # al reloj del audio corregido (t / velocidad).
+        x, _, v = a_la_440(cargar_audio(audio), SR)
+        ref = leer_csv_app(c)
+        ref['notas'] = [(a / v, b / v, m) for a, b, m in ref['notas']]
+        ref['bajos'] = [dict(e, start=e['start'] / v) for e in ref['bajos']]
+        pares.append((features(x), ref, nombre))
     return pares
 
 

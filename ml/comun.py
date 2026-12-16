@@ -147,7 +147,7 @@ def leer_csv_app(ruta):
     que solo sirven si la canción no se transportó).
     Devuelve {'notas': [(inicio, inicio, midi)], 'bajos': [{start, kind, pc}]}."""
     notas, bajos = [], []
-    with open(ruta, newline='', encoding='utf-8') as f:
+    with open(ruta, newline='', encoding='utf-8-sig') as f:  # la app escribe el CSV con BOM
         for row in csv.DictReader(f):
             if not row.get('mano') or row['mano'].startswith('#'):
                 continue

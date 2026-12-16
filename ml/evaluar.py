@@ -5,7 +5,8 @@ Transcribir: python ml/evaluar.py ml/runs/<fecha>/mejor.pt --audio cancion.mp4 [
 
 Como la app, primero mide la afinación de la grabación (con la red) y la compensa si se aleja de La 440.
 
---reales: carpeta con pares <nombre>.(mp4|wav|…) + <nombre>.csv (CSV de la app, corregido a mano).
+--reales: carpeta con pares <nombre>.(mp4|wav|…) + <nombre>.csv (CSV de la app, corregido a mano) o con carpetas
+<cancion>/ que tengan audio.* + real.csv (importar_correccion.py).
 Reporta F1 por nota (ataque a ±80 ms, porque el CSV viene ajustado al compás; con la misma clase de nota, porque la app lleva cada nota
 a la octava del teclado) y F1 de la mano izquierda (tipo y nota, ±100 ms).
 """

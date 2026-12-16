@@ -41,6 +41,15 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
 
 4. **Prepara la validación real (recomendado).** Saca 5–10 fragmentos en la app (el CSV trae la altura y el tiempo de la grabación aunque la canción se haya transportado), corrige las notas en el editor y descarga el CSV. Guarda cada audio o video con su CSV del mismo nombre en `ml/datos/reales/` (por ejemplo `la-gota-fria.mp4` + `la-gota-fria.csv`). Con esto el entrenamiento elige el mejor modelo según música real y no solo sintética.
 
+   **Con correcciones hechas en Finale (u otro editor de partituras).** Cada fragmento va en su carpeta, `ml/datos/reales/<cancion>/`, con `audio.*`, `pulsos.json` (los pulsos medidos en la grabación, que vienen con el borrador) y la partitura corregida como `corregido.musicxml` (también `.xml` o `.mxl`). Luego:
+   ```powershell
+   $env:PYTHONUTF8=1
+   python ml/importar_correccion.py ml/datos/reales
+   ```
+   Escribe `real.csv` en cada carpeta y, si está `borrador.csv` (lo que sacó la app), compara el borrador con la corrección (F1, precisión y exhaustividad de notas y bajos). Los compases se pasan a segundos con `pulsos.json`, así que el corrector puede cambiar el tempo o el compás (2/4 ↔ 6/8), pero no agregar ni borrar compases; si escribe con el pulso a la mitad o al doble, se detecta solo. `evaluar.py --reales` y `entrenar.py --reales` leen estas carpetas igual que los pares sueltos.
+
+   Si esas correcciones son tu **banco de prueba**, no las pases a `entrenar.py --reales`: el entrenamiento elegiría el modelo con ellas y la medida dejaría de ser independiente. Úsalas solo con `evaluar.py`.
+
 5. **Entrena.**
    ```bash
    python ml/entrenar.py --paquete samples/cinco-letras --voces ml/datos/voces --percusion ml/datos/percusion --reales ml/datos/reales
