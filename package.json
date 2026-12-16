@@ -7,6 +7,6 @@
   "author": "Walmer De la Rosa Guerrero",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tools/test-model.mjs && node tools/test-adapt.mjs && node tools/test-mask.mjs && node tools/test-samples.mjs && node tools/test-refine.mjs && node tools/test-tuning.mjs && node tools/test-refsound.mjs"
+    "test": "node tools/test-model.mjs && node tools/test-adapt.mjs && node tools/test-mask.mjs && node tools/test-samples.mjs && node tools/test-refine.mjs && node tools/test-tuning.mjs && node tools/test-refsound.mjs && node tools/test-ear.mjs"
   }
 }

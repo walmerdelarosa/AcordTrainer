@@ -15,6 +15,7 @@ Aplicación web para aprender **acordeón diatónico colombiano** (vallenato) de
 | **Grabar mi acordeón** | Desde la Botonera: graba botón por botón (cerrando y abriendo); con **Sonido: Mis grabaciones** arriba, la app suena con estas grabaciones (lo que no se grabe suena con el acordeón afinado). Por defecto suena **Acordeón afinado**: un Cinco Letras afinado grabado botón por botón (`samples/cinco-letras-afinado/`, con trémolo de vallenato). **Referencia sintetizada** es un acordeón de 31 botones calculado en La 440 exacto, sin trémolo, para comparar a oído. Verifica cada nota, prepara el sostenido en bucle y exporta un paquete (para otro dispositivo o para entrenar el modelo). |
 | **Canciones** | Partitura y tablatura con reproducción (velocidad, bucle por compases, guacharaca de metrónomo, bajos), edición nota por nota y descarga en **MusicXML**, **MIDI** o CSV. Se guardan en el navegador. Incluye de ejemplo la **marcación de paseo** (solo bajos, I–IV–V–I) para practicar la mano izquierda. |
 | **Practicar** | Ejercicios, canciones y **calentamientos de destreza con digitación** (traslados por hilera y entre hileras, escala con repeticiones y agilidad, con el dedo de cada nota y una guía de cómo poner los dedos). Con el teclado del PC/pantalla o con el **acordeón real por micrófono**. Paso a paso o **con ritmo**. Se repite sin parar, con racha, vueltas limpias y **metas** para saber cuándo parar. En escritorio la botonera va grande a la derecha y cambia sola a la cara del fuelle de la nota que sigue. Fuelle en modo mantener o alternar, y **periodo de gracia** ajustable al mover el fuelle. |
+| **Oído diario** | Rutina de 30 min (o 15 en la versión corta) para aprender a revisar extracciones a oído sin saber teoría. Seis bloques de preguntas con sonido del Cinco Letras: **igual, más alta o más baja**; **distancias** (semitono, tono, tercera, quinta, octava: los errores de armónico de la red); **¿qué botón es?** (respondes en la botonera o con el teclado); **pulso y compás** (2/4 o 6/8 y llevar el pulso tocando); **bajos y armonía** (bajo o acorde, ¿cambió?, I–IV–V); **¿está bien la extracción?** (encontrar la nota equivocada). Y dos de práctica libre con reloj: tocar encima con tu acordeón y revisar una extracción en el verificador. Cada bloque sube de nivel con 85 % de aciertos en 10 preguntas y baja con 50 %. Guarda minutos y aciertos por día, racha, los últimos 14 días y si ya estás listo para corregir (nivel 4 y 85 % en 40 preguntas en los bloques clave). |
 
 ### Tablatura
 
@@ -99,6 +100,8 @@ js/
   player.js        reproductor con metrónomo de guacharaca y caja
   songview.js      panel de canción (reproducir, editar, exportar)
   library.js       Mis canciones (guardado local)
+  ear.js           Oído diario: preguntas, niveles, rutina y estadísticas (sin DOM)
+  earview.js       página Oído diario
   popover.js       paneles flotantes (ajustes, menús, editor de notas) y alturas que caben en la ventana
   pitch/           motor de detección de altura
     yin.js         YIN (una voz): detector del micrófono en Practicar
@@ -117,6 +120,7 @@ tools/
   test-neural.mjs  paridad del detector neuronal Python ↔ navegador
   test-adapt.mjs   pruebas de la adaptación de canciones al Cinco Letras
   test-refine.mjs  pruebas del relleno de huecos por repetición
+  test-ear.mjs     pruebas del entrenamiento de oído
   pulir-muestras.py / quitar-voz.py  pulido de paquetes de muestras
 docs/PLAN.md       plan, decisiones y pendientes
 ```
@@ -129,6 +133,7 @@ node tools/test-adapt.mjs                    # adaptación de canciones al Cinco
 node tools/test-mask.mjs                     # máscara del acordeón sobre la red
 node tools/test-samples.mjs                  # grabadora: nota, octava, acordes, bucle, WAV, ZIP
 node tools/test-refine.mjs                   # relleno de huecos por repetición
+node tools/test-ear.mjs                      # Oído diario: preguntas, niveles, racha
 # La red se mide con ml/evaluar.py (ver ml/README.md)
 ```
 

@@ -15,6 +15,7 @@ import { mountRails } from './rails.js';
 import { mountRecorder } from './recorder.js';
 import { sampler, SOURCES } from './sampler.js';
 import { initPopovers, closePopovers } from './popover.js';
+import { mountEar } from './earview.js';
 
 // ---------- Estado persistente (best effort) ----------
 const store = {
@@ -144,6 +145,7 @@ function viewLearn(main) {
         <a class="btn accent" href="#/leccion/${(LESSONS.find((l) => !state.done.has(l.id) && !l.draft) || LESSONS[0]).id}">${done ? 'Seguir donde iba' : 'Arrancar la primera lección'}</a>
         <a class="btn ghost" href="#/teclado">${icon('keys')} Tocar con el teclado</a>
         <a class="btn ghost" href="#/video">${icon('ear')} Sacar una canción</a>
+        <a class="btn ghost" href="#/oido">${icon('ear')} Oído diario</a>
       </div>
       <div class="progress" aria-label="Progreso"><div style="width:${(100 * done / total).toFixed(0)}%"></div></div>
       <p class="muted small">${done} de ${total} lecciones completadas</p>
@@ -297,6 +299,7 @@ const ROUTES = [
   [/^#\/practicar$/, (m) => mountPractice(m, state, exerciseFactory), 'practicar'],
   [/^#\/video$/, (m) => mountVideo(m, state), 'video'],
   [/^#\/grabar$/, (m) => mountRecorder(m, state), 'teclado'],
+  [/^#\/oido$/, (m) => state.cleanup.push(mountEar(m)), 'oido'],
   [/^#\/acerca$/, viewAbout, 'acerca'],
 ];
 
